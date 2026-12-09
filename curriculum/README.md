@@ -6,15 +6,32 @@ Ships with the **AI engineering curriculum**: how models work, building an agent
 
 ## Usage
 
-Requires Node 23.6+. No dependencies.
+Requires Node 23.6+.
 
 ```bash
+npm install
 npm start
 ```
 
 Open http://127.0.0.1:4321.
 
 Progress is written to `curricula/ai-engineering.progress.json` (git-ignored), created from the `.example.json` file on first run. Delete it to start over.
+
+## Quizzes
+
+Each required chapter ends with a quiz: mostly multiple choice, plus a few written answers. 80% passes, and a chapter is complete once its sections are done and its quiz is passed. Anything you miss marks its tasks for review until you pass.
+
+Written answers are graded by Claude when an API key is set; otherwise you grade them yourself against a checklist.
+
+```bash
+echo 'ANTHROPIC_API_KEY=sk-ant-…' > .env   # git-ignored
+```
+
+Question pools live in `curricula/<name>.quiz.json`. To write a chapter's pool, Claude reads the chapter's links and drafts the questions; review the result with `git diff` before committing.
+
+```bash
+npm run author-quiz -- models              # --replace to overwrite an existing pool
+```
 
 ## Your own curriculum
 
@@ -48,7 +65,7 @@ node server.ts path/to/curriculum.json
 ## Development
 
 ```bash
-npm install        # typescript and @types/node only
+npm install
 npm test
 npm run typecheck
 ```
