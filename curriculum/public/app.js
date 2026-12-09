@@ -1,8 +1,10 @@
 // @ts-check
+import { formatDate, h, note, srOnly, statusMark } from './dom.js';
 import {
   chapterStats, firstUnfinishedTask, formatMinutes, isSectionDone,
-  isTaskDone, overallStats, sectionMinutes, taskPath,
+  isTaskDone, overallStats, reviewTasks, sectionMinutes, taskPath,
 } from './model.js';
+import { quizCard } from './quiz-view.js';
 
 /**
  * @typedef {import('./model.js').Curriculum} Curriculum
@@ -10,11 +12,13 @@ import {
  * @typedef {import('./model.js').Section} Section
  * @typedef {import('./model.js').Task} Task
  * @typedef {import('./model.js').Progress} Progress
+ * @typedef {import('./model.js').ChapterQuiz} ChapterQuiz
+ * @typedef {import('./model.js').Attempt} Attempt
  */
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
 
-/** @type {{ curriculum: Curriculum, progress: Progress }} */
+/** @type {{ curriculum: Curriculum, progress: Progress, quizzes: { grading: 'claude' | 'self', chapters: Record<string, ChapterQuiz> } }} */
 let data;
 
 // Tasks the reader has opened or closed by hand. Tracking "closed" separately
@@ -25,25 +29,6 @@ const ui = {
   closed: /** @type {Set<string>} */ (new Set()),
   error: '',
 };
-
-/**
- * Builds an element. Strings become text nodes, so curriculum text can never
- * be parsed as HTML.
- * @param {string} tag
- * @param {Record<string, string | boolean | undefined>} [attrs]
- * @param {...(Node | string | false | null | undefined)} children
- */
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    if (value === undefined || value === false) continue;
-    el.setAttribute(name, value === true ? '' : value);
-  }
-  for (const child of children) {
-    if (child !== null && child !== undefined && child !== false) el.append(child);
-  }
-  return el;
-}
 
 /**
  * Required chapters are numbered and optional ones lettered, so both sit in
@@ -67,20 +52,6 @@ function progressBar(done, total, what) {
 }
 
 /**
- * The one progress mark used everywhere: an empty ring, a ring filling like a
- * pie, or a filled tick. Decorative, since the text beside it says the same.
- * @param {number} done @param {number} total @param {boolean} [next]
- */
-function statusMark(done, total, next = false) {
-  const state = total > 0 && done === total ? 'done' : done > 0 ? 'partial' : next ? 'next' : 'todo';
-  const percent = total === 0 ? 0 : Math.round((100 * done) / total);
-  return h('span', {
-    class: `status ${state}`, 'aria-hidden': 'true',
-    style: state === 'partial' ? `--p: ${percent}%` : undefined,
-  });
-}
-
-/**
  * A duration shown compactly but read out in words, since a screen reader may
  * say "45m" as "45 metres".
  * @param {number} minutes
@@ -93,11 +64,15 @@ function duration(minutes) {
 }
 
 const optionalTag = () => h('span', { class: 'tag' }, 'Optional');
-const srOnly = (/** @type {string} */ text) => h('span', { class: 'sr-only' }, text);
 
 function currentChapter() {
   return data.curriculum.chapters.find(c => c.id === ui.chapterId) ?? data.curriculum.chapters[0];
 }
+
+/** @param {Chapter} chapter @returns {ChapterQuiz | undefined} */
+const quizFor = chapter => data.quizzes.chapters[chapter.id];
+/** @param {Chapter} chapter @returns {Attempt[]} */
+const history = chapter => data.progress.quizzes[chapter.id]?.attempts ?? [];
 
 function chapterFromHash() {
   // Chapter IDs are validated slugs, so they never need decoding, and
@@ -109,11 +84,6 @@ function chapterFromHash() {
 /** @param {string} path @param {string | null} next */
 function isOpen(path, next) {
   return ui.opened.has(path) || (path === next && !ui.closed.has(path));
-}
-
-/** @param {string} iso */
-function formatDate(iso) {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function errorBanner() {
@@ -153,7 +123,7 @@ function masthead() {
 
 /** @param {Chapter} chapter */
 function chapterLink(chapter) {
-  const stats = chapterStats(data.progress, chapter);
+  const stats = chapterStats(data.progress, chapter, quizFor(chapter));
   const current = chapter.id === ui.chapterId;
   const marker = chapterMarker(chapter);
   return h('li', {},
@@ -163,8 +133,8 @@ function chapterLink(chapter) {
     },
     h('span', { class: 'chapter-number' }, marker),
     h('span', { class: 'chapter-name' }, chapter.title),
-    statusMark(stats.tasksDone, stats.tasksTotal),
-    srOnly(`, ${stats.sectionsDone} of ${stats.sectionsTotal} sections done`)));
+    statusMark(stats.stepsDone, stats.stepsTotal),
+    srOnly(`, ${stats.sectionsDone} of ${stats.sectionsTotal} sections done${stats.hasQuiz ? (stats.quizPassed ? ', quiz passed' : ', quiz not passed yet') : ''}`)));
 }
 
 function sidebar() {
@@ -175,11 +145,6 @@ function sidebar() {
     optional.length > 0 && h('p', { class: 'eyebrow list-heading' }, 'Optional'),
     optional.length > 0 && h('ul', { class: 'chapter-list' }, ...optional.map(chapterLink)),
     data.curriculum.checked && h('p', { class: 'checked' }, `Content checked ${data.curriculum.checked}`));
-}
-
-/** @param {string} label @param {string | undefined} text @param {string} [className] */
-function note(label, text, className) {
-  return text ? h('div', { class: className ? `note ${className}` : 'note' }, h('p', { class: 'eyebrow' }, label), h('p', {}, text)) : null;
 }
 
 /**
@@ -204,9 +169,9 @@ function taskActions(path, title, done, doneAt) {
  * complete. A one-task section uses this too, titled by the section, so it
  * reads as one item rather than a header over a one-item list.
  * @param {Chapter} chapter @param {Section} section @param {Task} task
- * @param {{ title: string, next: string | null, heading?: boolean, summary?: string, optional?: boolean }} options
+ * @param {{ title: string, next: string | null, heading?: boolean, summary?: string, optional?: boolean, review?: ReadonlySet<string> }} options
  */
-function taskView(chapter, section, task, { title, next, heading = false, summary, optional = false }) {
+function taskView(chapter, section, task, { title, next, heading = false, summary, optional = false, review = new Set() }) {
   const path = taskPath(chapter, section, task);
   const progress = data.progress.tasks[path];
   const done = isTaskDone(data.progress, path);
@@ -223,6 +188,7 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
   statusMark(done ? 1 : 0, 1, isNext),
   h('span', { class: 'task-title' }, srOnly(done ? 'Done: ' : isNext ? 'Next: ' : ''), title),
   optional && optionalTag(),
+  review.has(path) && h('span', { class: 'tag review' }, 'Review'),
   h('span', { class: 'time' }, duration(task.minutes)),
   h('span', { class: 'chevron', 'aria-hidden': 'true' }));
 
@@ -239,14 +205,14 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
       taskActions(path, title, done, progress?.doneAt)));
 }
 
-/** @param {Chapter} chapter @param {Section} section @param {string | null} next */
-function sectionView(chapter, section, next) {
+/** @param {Chapter} chapter @param {Section} section @param {string | null} next @param {ReadonlySet<string>} review */
+function sectionView(chapter, section, next, review) {
   const className = isSectionDone(data.progress, chapter, section) ? 'section done' : 'section';
 
   if (section.tasks.length === 1) {
     return h('section', { class: className },
       taskView(chapter, section, section.tasks[0], {
-        title: section.title, heading: true, summary: section.summary, next, optional: section.optional,
+        title: section.title, heading: true, summary: section.summary, next, optional: section.optional, review,
       }));
   }
 
@@ -259,26 +225,31 @@ function sectionView(chapter, section, next) {
       h('span', { class: 'time' }, `${doneCount} of ${section.tasks.length} · `, duration(sectionMinutes(section)))),
     section.summary && h('p', { class: 'summary indented' }, section.summary),
     h('ul', { class: 'tasks' }, ...section.tasks.map(task =>
-      h('li', {}, taskView(chapter, section, task, { title: task.title, next })))));
+      h('li', {}, taskView(chapter, section, task, { title: task.title, next, review })))));
 }
 
 /** @param {Chapter} chapter */
 function chapterView(chapter) {
-  const stats = chapterStats(data.progress, chapter);
+  const quiz = quizFor(chapter);
+  const stats = chapterStats(data.progress, chapter, quiz);
   const next = firstUnfinishedTask(data.progress, chapter);
+  const review = reviewTasks(history(chapter), quiz);
   const marker = chapterMarker(chapter);
-  const status = stats.done
-    ? `All ${stats.sectionsTotal} sections done`
-    : `${stats.sectionsDone} of ${stats.sectionsTotal} sections done`;
+  const allSections = stats.sectionsDone === stats.sectionsTotal;
+  const status = !allSections ? `${stats.sectionsDone} of ${stats.sectionsTotal} sections done`
+    : !quiz ? `All ${stats.sectionsTotal} sections done`
+    : stats.quizPassed ? `All ${stats.sectionsTotal} sections done and the quiz passed`
+    : `All ${stats.sectionsTotal} sections done; the quiz is next`;
   return h('main', { class: 'chapter' },
     h('header', { class: 'chapter-header' },
       h('p', { class: 'eyebrow' }, chapter.optional ? `Optional chapter ${marker}` : `Chapter ${marker}`),
       h('h2', {}, chapter.title),
       chapter.summary && h('p', { class: 'lede' }, chapter.summary),
       h('div', { class: 'chapter-progress' },
-        progressBar(stats.tasksDone, stats.tasksTotal, 'tasks'),
+        progressBar(stats.stepsDone, stats.stepsTotal, quiz ? 'steps' : 'tasks'),
         h('span', {}, `${status} · about `, duration(stats.minutes)))),
-    ...chapter.sections.map(section => sectionView(chapter, section, next)));
+    ...chapter.sections.map(section => sectionView(chapter, section, next, review)),
+    quiz && quizCard(chapter, quiz, history(chapter), next === null && !stats.quizPassed));
 }
 
 /**
@@ -479,8 +450,8 @@ async function getJson(url) {
 
 async function start() {
   try {
-    const [curriculum, progress] = await Promise.all([getJson('/api/curriculum'), getJson('/api/progress')]);
-    data = { curriculum, progress };
+    const [curriculum, progress, quizzes] = await Promise.all([getJson('/api/curriculum'), getJson('/api/progress'), getJson('/api/quizzes')]);
+    data = { curriculum, progress, quizzes };
   } catch {
     app.replaceChildren(h('div', { class: 'banner', role: 'alert' },
       h('p', {}, "Couldn't load the curriculum. Is the server running? Start it with npm start.")));
