@@ -118,6 +118,29 @@ function chapterProblems(entry: Obj, chapter: Chapter, at: string): string[] {
   return problems;
 }
 
+// The answer's position and length must not give it away. With several
+// options a fair pool rarely has the longest one right, so a pool where it
+// often is lets a student pass by picking the longest.
+export const LONGEST_ANSWER_LIMIT = 1 / 3;
+
+/** How many choice questions have a correct option strictly longer than every other, out of all choice questions. */
+export function longestAnswerCount(quiz: ChapterQuiz) {
+  let longest = 0, total = 0;
+  for (const q of quiz.questions) {
+    if (q.type !== 'choice') continue;
+    total++;
+    const lengths = q.options.map(o => o.length);
+    const answer = lengths[q.answer];
+    if (lengths.every((n, i) => i === q.answer || n < answer)) longest++;
+  }
+  return { longest, total };
+}
+
+export function quizWarnings(quiz: ChapterQuiz): string[] {
+  const { longest, total } = longestAnswerCount(quiz);
+  return longest > total * LONGEST_ANSWER_LIMIT ? [`the answer is the longest option in ${longest} of ${total} choice questions`] : [];
+}
+
 export function validateQuizFile(data: unknown, curriculum: Curriculum, file = 'quiz file'): QuizFile {
   const problems = quizProblems(data, curriculum);
   if (problems.length > 0) throw new QuizError(file, problems);

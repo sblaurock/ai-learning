@@ -46,7 +46,7 @@ Grounding rule: every question, correct answer, explanation and rubric point mus
 
 Test understanding and application: what would happen, which approach fits a situation, why something is done, what goes wrong. Avoid questions answered by recalling a name, number or date.
 
-- Multiple choice: 3 to 5 options with one clearly best answer. Wrong options should tempt someone who skimmed, by reflecting real misconceptions, never by being silly. Vary where the correct answer sits. The explanation teaches: why the answer is right and why the tempting wrong options are wrong.
+- Multiple choice: 3 to 5 options with one clearly best answer. Wrong options should tempt someone who skimmed, by reflecting real misconceptions, never by being silly. Vary where the correct answer sits. Options must be parallel in length, detail and form: the correct one must not stand out by being longer, more specific, more hedged or more complete. Write each distractor as fully as the answer, a specific, plausible claim with its own reasoning, and don't trim the right answer down to match. The explanation teaches: why the answer is right and why the tempting wrong options are wrong.
 - Written: one to three per chapter, for ideas that need explaining in the student's own words. Each rubric point is one independent, checkable idea that a good answer contains, with its own `covers`. The model answer is a strong answer of a few sentences that meets every point.
 - `covers` names task paths in required sections only. Every required section needs at least one question, and a draw must be able to include one for every section.
 - Ids are short lowercase slugs naming the idea, like `cache-breakers`. Make them descriptive; they are permanent.
@@ -56,7 +56,7 @@ Merge the chapter into the quiz file (create it with `"version": 1` if absent). 
 
 ## 5. Check
 
-Run `npm run check-quiz` from `curriculum/`, adding `-- <curriculum path>` when the curriculum isn't the default. Fix every problem it lists and re-run until it is clean.
+Run `npm run check-quiz` from `curriculum/`, adding `-- <curriculum path>` when the curriculum isn't the default. Fix every problem it lists and re-run until it is clean. Treat its warnings as problems too: if it says the answer is the longest option in too many questions, rewrite the options so they are parallel (step 4) rather than ignoring it.
 
 The draw-coverage check picks sections greedily in pool order. If it fails while the questions do cover every section, reorder the pool or add a question that covers several sections.
 

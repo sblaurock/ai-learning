@@ -65,3 +65,13 @@ test('an unknown flag prints the usage line, not a stack trace', async () => {
   assert.match(r.err, /^Usage: /m);
   assert.doesNotMatch(r.err, /^\s+at /m);
 });
+
+test('a pool whose answers are the longest option warns but still exits 0', async () => {
+  const quiz = sampleQuiz();
+  for (const q of quiz.chapters.one.questions) {
+    if (q.type === 'choice') { q.options[q.answer] = 'the correct option, written much longer than the rest'; }
+  }
+  const r = await check(quiz);
+  assert.equal(r.code, 0);
+  assert.match(r.err, /^one: warning: the answer is the longest option in 4 of 4 choice questions$/m);
+});

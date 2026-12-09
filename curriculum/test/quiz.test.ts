@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadQuizFile, QuizError, quizFileFor, quizProblems } from '../lib/quiz.ts';
+import { loadQuizFile, QuizError, quizFileFor, quizProblems, quizWarnings, longestAnswerCount } from '../lib/quiz.ts';
 import { sampleCurriculum, sampleQuiz } from './fixtures.ts';
 
 const curriculum = sampleCurriculum();
@@ -77,4 +77,18 @@ test('a quiz file that is not JSON is refused', async () => {
   tempDirs.push(dir);
   await writeFile(join(dir, 'sample.quiz.json'), '{ nope');
   await assert.rejects(loadQuizFile(join(dir, 'sample.json'), curriculum), /invalid JSON/);
+});
+
+test('longestAnswerCount counts only answers strictly longer than every other option', () => {
+  const choice = (options: string[], answer: number) => ({ id: 'q', type: 'choice' as const, prompt: 'P', options, answer, explanation: 'E', covers: ['one/solo/watch'] });
+  const quiz = { draw: { choice: 1, free: 0 }, questions: [
+    choice(['short', 'a much longer answer'], 1),
+    choice(['same', 'size'], 0),
+  ] };
+  assert.deepEqual(longestAnswerCount(quiz), { longest: 1, total: 2 });
+  assert.deepEqual(quizWarnings(quiz), ['the answer is the longest option in 1 of 2 choice questions']);
+});
+
+test('a pool whose answers are not mostly the longest gets no warning', () => {
+  assert.deepEqual(quizWarnings(sampleQuiz().chapters.one), []);
 });

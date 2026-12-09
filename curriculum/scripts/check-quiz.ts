@@ -2,7 +2,7 @@
 // written by Claude Code or by hand is fixed in one pass.
 import { parseArgs } from 'node:util';
 import { CurriculumError, loadCurriculum } from '../lib/curriculum.ts';
-import { loadQuizFile, QuizError, quizFileFor } from '../lib/quiz.ts';
+import { loadQuizFile, QuizError, quizFileFor, quizWarnings } from '../lib/quiz.ts';
 
 const USAGE = 'Usage: npm run check-quiz [-- <curriculum.json>]';
 
@@ -29,6 +29,7 @@ try {
     for (const [id, quiz] of Object.entries(quizzes.chapters)) {
       const choice = quiz.questions.filter(q => q.type === 'choice').length;
       console.log(`${id}: ${quiz.questions.length} questions (${choice} choice, ${quiz.questions.length - choice} written), draws ${quiz.draw.choice} + ${quiz.draw.free}`);
+      for (const warning of quizWarnings(quiz)) console.warn(`${id}: warning: ${warning}`);
     }
   }
 } catch (err) {
