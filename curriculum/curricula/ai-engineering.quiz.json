@@ -491,6 +491,726 @@
           "modelAnswer": "I'd want the change to be the only thing that differed between the two runs, so the result can be put down to it. Each task should have run several times before and after, since the agent's output varies and one trial per task can swing either way by chance; and every trial should have started from a clean environment, so leftover files or shared resources didn't make failures move together or leak answers between trials. Then I'd read the transcripts of the tasks whose results changed, to check the agent really behaved differently and a grader quirk or ambiguous task isn't behind it. Finally I'd check the other criteria I care about, such as time and cost per task and the tasks that passed before, because a higher pass rate that breaks the budget or another task isn't an improvement."
         }
       ]
+    },
+    "models": {
+      "draw": {
+        "choice": 12,
+        "free": 1
+      },
+      "questions": [
+        {
+          "id": "why-confident-hallucination",
+          "type": "choice",
+          "prompt": "An assistant model confidently invents a biography when asked about a person it knows nothing about. According to Karpathy, why does this happen, and how have labs reduced it?",
+          "options": [
+            "Its weights hold no signal of what it doesn't know, so labs reduced it by pretraining on far more text about obscure people's lives",
+            "Chat products sample at a high temperature, so labs reduced it by having assistants always pick the single likeliest token",
+            "It imitates training chats in which experts always answered confidently, so labs added examples whose answer is \"I don't know\"",
+            "The tokenizer breaks rare names into fragments it can't match, so labs grew the vocabulary until most names were one token"
+          ],
+          "answer": 2,
+          "explanation": "In post-training the model learns to imitate the ideal answers that labellers wrote, and those answers are confident, so faced with an unknown person it produces a confident, statistically plausible continuation. Karpathy points out that something inside the network may well register that it doesn't know; the model was simply never shown how to say so. The mitigation he describes is to probe the model with factual questions, find what it gets wrong, and add training conversations whose correct reply is \"I don't know\" (or a tool call such as a web search). More pretraining text, greedy decoding or a bigger vocabulary don't touch the cause: the model has no notion of truth, only of what continuation is likely.",
+          "covers": [
+            "models/deep-dive/watch"
+          ]
+        },
+        {
+          "id": "context-beats-recollection",
+          "type": "choice",
+          "prompt": "You want Claude to answer detailed questions about a well-known public report that was almost certainly in its training data. Should you rely on what the model remembers, or paste the report into the prompt?",
+          "options": [
+            "Rely on memory, since anything seen in pretraining is already stored in the weights, so pasting it adds only cost",
+            "Paste it, since what's in the weights is a vague recollection, while text in the context window is read directly",
+            "Paste it, since pasted text is cached by the provider and is therefore weighted above anything learned in training",
+            "Rely on memory, since the model is trained to trust its own knowledge over text that a user puts in the prompt"
+          ],
+          "answer": 1,
+          "explanation": "Karpathy's distinction: knowledge in the parameters is like a vague recollection of something read long ago, while the tokens in the context window are working memory that the model reads directly. So for anything that matters, put the source text in the context (or let the model fetch it with a tool) instead of hoping it recalls the details. Prompt caching changes what you pay for repeated tokens, not how the model weighs them, and nothing in training makes the model prefer its own recollection to the text in front of it.",
+          "covers": [
+            "models/deep-dive/watch"
+          ]
+        },
+        {
+          "id": "tokens-to-think",
+          "type": "choice",
+          "prompt": "Your feature asks a model to solve multi-step pricing word problems and to \"reply with only the final number\". It's often wrong, but usually right when allowed to show its working. What explains the difference?",
+          "options": [
+            "Short replies are sampled at a higher temperature, so a lone number comes out more randomly than prose",
+            "Each output token gets a limited amount of computation, so the working spreads the steps over many tokens",
+            "Digits are tokenized one character at a time, so a short reply can't hold a number that has several digits",
+            "Terse instructions get less attention in training, so the model reads the problem itself less carefully"
+          ],
+          "answer": 1,
+          "explanation": "Karpathy's \"models need tokens to think\": producing each token is one pass through a fixed network, so there's a cap on how much computation can go into any single token. Demanding the answer straight away asks the model to do all the arithmetic in a token or two. Letting it write intermediate steps spreads the work across many tokens, and each result sits in the context for the next step to use. Temperature is a sampling setting you choose, not something tied to reply length, and even a short reply spans several tokens, so neither explains it: what changed is how many tokens the model had to compute with.",
+          "covers": [
+            "models/deep-dive/watch"
+          ]
+        },
+        {
+          "id": "count-letters-use-code",
+          "type": "choice",
+          "prompt": "Your app asks a model how many times a given letter appears in user-supplied product codes, and the counts are often off by one or two. What's the likely cause and the fix?",
+          "options": [
+            "The codes are too long for its working memory, so split each one into short chunks and add the counts up",
+            "Counting is a reasoning task, so switch to a model with thinking on and keep the prompt exactly as it is",
+            "It's sampling too randomly, so set a lower temperature and it will give the same count every time asked",
+            "It sees tokens rather than single letters, so have it write and run code that does the counting for it"
+          ],
+          "answer": 3,
+          "explanation": "The model never sees individual characters: text reaches it as tokens, chunks of several characters, so spelling and character-counting tasks are a known weak spot. Karpathy's fix is to have the model write code, which it does well, and let an interpreter do the counting, which is deterministic. Product codes are nowhere near any context limit, and a lower temperature only makes a wrong count more consistent, not more correct.",
+          "covers": [
+            "models/deep-dive/watch"
+          ]
+        },
+        {
+          "id": "rl-beyond-imitation",
+          "type": "choice",
+          "prompt": "Why do labs train reasoning models with reinforcement learning on problems with checkable answers, instead of only fine-tuning them on more expert-written worked solutions?",
+          "options": [
+            "Experts can't tell which steps suit the model, so RL has it try many solutions and reinforces those that work",
+            "Fine-tuning only teaches the chat format, so RL is the stage where the model first learns to solve problems",
+            "Worked solutions are too long for the context window, so RL trains the model to jump straight to the answer",
+            "RL replaces pretraining for reasoning, so the model learns maths without ever having to read internet text"
+          ],
+          "answer": 0,
+          "explanation": "Karpathy's textbook analogy: pretraining is the exposition, fine-tuning on expert solutions is the worked examples, and RL is the practice problems. Humans writing solutions don't know which size of step or which token sequence actually works best for the model, so RL samples many attempts per problem and reinforces the ones that reach the right answer. That's where behaviours like trying an approach, checking it and backtracking emerged. SFT still matters, as it puts the model near good solutions before RL starts, and RL builds on pretraining rather than replacing it.",
+          "covers": [
+            "models/deep-dive/watch"
+          ]
+        },
+        {
+          "id": "what-the-model-outputs",
+          "type": "choice",
+          "prompt": "In microgpt's inference loop, what does one call to gpt() give back, and how does that become the next character?",
+          "options": [
+            "The single likeliest character, which the loop appends, so each name is fully determined by the weights",
+            "One score per vocabulary token; softmax makes them probabilities and the loop draws a token by them",
+            "An embedding vector, which the loop compares with each row of the token table to find the nearest one",
+            "A probability that the name ends here, after which the loop copies a letter common in training names"
+          ],
+          "answer": 1,
+          "explanation": "gpt() returns logits: one raw score for each of the vocabulary's tokens (the letters plus BOS). The loop divides them by the temperature, softmax turns them into probabilities that sum to 1, and random.choices draws one token weighted by those probabilities. That token is fed back in as the next input until BOS comes out again. Because the draw is random, the same starting point can produce different names; only a temperature near zero would make it always take the top choice.",
+          "covers": [
+            "models/microgpt/read"
+          ]
+        },
+        {
+          "id": "temperature-effect",
+          "type": "choice",
+          "prompt": "You change microgpt's temperature from 0.5 to 0.05 and sample 20 names. What do you expect to see?",
+          "options": [
+            "More inventive names, because a lower temperature lets the model reach further into unlikely letters",
+            "No change, because temperature only scales the loss during training and does nothing once weights are frozen",
+            "Shorter names, because temperature sets how many tokens a sample may run before the loop forces a stop",
+            "Safer, more repetitive names, because dividing the scores by a small number lets the top choices dominate"
+          ],
+          "answer": 3,
+          "explanation": "Before softmax the logits are divided by the temperature. A small temperature stretches the gaps between scores, so the likeliest token takes almost all the probability; approaching zero this becomes greedy decoding, always picking the top choice, and the samples grow conservative and repetitive. Higher temperatures flatten the distribution for more varied, less coherent output. Temperature appears only in the inference loop, and sample length is capped by block_size, not temperature.",
+          "covers": [
+            "models/microgpt/read",
+            "models/microgpt/run"
+          ]
+        },
+        {
+          "id": "change-the-dataset",
+          "type": "choice",
+          "prompt": "You replace microgpt's names file with a list of city names, some with spaces and capital letters, and run the script unchanged. What happens?",
+          "options": [
+            "It fails, since the vocabulary is fixed at the 26 lowercase letters plus the BOS token used for names",
+            "It produces new, plausible-looking city names, since it learns whatever patterns are in the data",
+            "It still produces people's names, since the architecture's settings were tuned for the names dataset",
+            "It copies cities from the list word for word, since a model this small can only memorise its data"
+          ],
+          "answer": 1,
+          "explanation": "The tokenizer is built from the data: every unique character in the dataset becomes a token, so spaces and capitals simply join the vocabulary. The training loop then nudges the parameters toward whatever statistical patterns the new documents share, and sampling produces new strings with those patterns. Karpathy's FAQ says as much: swap in city names, Pokemon names or poems and it learns to generate those, with no other change to the code. Like the names it generated before, many outputs will be plausible inventions rather than copies.",
+          "covers": [
+            "models/microgpt/run",
+            "models/microgpt/read"
+          ]
+        },
+        {
+          "id": "chat-is-one-document",
+          "type": "choice",
+          "prompt": "When you chat with an assistant model, how does the model itself see the system prompt, your messages and its own replies?",
+          "options": [
+            "As separate inputs handled by separate parts of the network, with the system prompt kept apart as rules",
+            "As a session held in memory on the server, so each new request has to send only your latest message",
+            "As one sequence of tokens that it continues a token at a time, as microgpt continues a name from BOS",
+            "As a structured object that it parses like JSON, answering the latest message as a function's input"
+          ],
+          "answer": 2,
+          "explanation": "Karpathy's microgpt FAQ: the system prompt, your message and the reply are all just tokens in one sequence, and the model completes that document a token at a time, exactly as microgpt completes a name. In the deep dive he shows how post-training adds special tokens that mark whose turn it is, so a structured conversation becomes a flat token stream. Willison makes the practical point: models are stateless, so the software around them replays the whole conversation on every request.",
+          "covers": [
+            "models/microgpt/read",
+            "models/deep-dive/watch",
+            "models/agentic-patterns/how-coding-agents-work"
+          ]
+        },
+        {
+          "id": "what-fills-the-window",
+          "type": "choice",
+          "prompt": "Your agent's requests are getting close to the context window limit. Which of these all count toward it?",
+          "options": [
+            "The messages array alone; the system prompt and tool definitions are configuration outside the window",
+            "The system prompt, tool definitions, all messages including tool results, and the output with thinking",
+            "All input except tokens read from the prompt cache, because an earlier request already processed those",
+            "The input alone; the output is limited by max_tokens, a separate allowance from the context window"
+          ],
+          "answer": 1,
+          "explanation": "The docs list it: the system prompt, every message (tool results, images and documents included) and the tool definitions all count, and so does the output generated for the turn, thinking included. Cached prefixes still occupy the window: caching changes what you pay for those tokens, not whether they count. The output shares the same window, which is why a long turn can be cut off by the limit even when the input fit.",
+          "covers": [
+            "models/settings/context-windows"
+          ]
+        },
+        {
+          "id": "dont-fill-the-window",
+          "type": "choice",
+          "prompt": "Your model has a 1M-token context window. A teammate proposes sending the whole 600k-token codebase with every request so the agent \"has everything\". What is the best objection?",
+          "options": [
+            "Requests over 200k tokens are billed at a long-context premium, so it would double the cost of every call",
+            "Accuracy and recall degrade as the token count grows, so what goes in matters more than how much fits",
+            "The API rejects input past half the window, so the other half stays free for output and thinking tokens",
+            "No objection as long as the codebase is cached, since cached tokens don't count toward the window"
+          ],
+          "answer": 1,
+          "explanation": "The context windows page warns that more context isn't automatically better: as the token count grows, accuracy and recall degrade (context rot), so curating what goes in matters as much as the space available. On models with a 1M window, long requests are billed at standard pricing (Haiku 5.5 aside), the API only rejects input that alone exceeds the window, and cached tokens still occupy the window.",
+          "covers": [
+            "models/settings/context-windows"
+          ]
+        },
+        {
+          "id": "tool-edit-breaks-cache",
+          "type": "choice",
+          "prompt": "Midway through a cached agent session, you reword one tool's description. What happens to the cache on the next request?",
+          "options": [
+            "Only the tools part misses; the system prompt and conversation are still read from the cache",
+            "Nothing misses, because descriptions are documentation and only names and parameters are hashed",
+            "Only the messages after the point of the change miss, because the cache is checked block by block",
+            "The whole cache misses, because tools come first in the prefix and every later part builds on them"
+          ],
+          "answer": 3,
+          "explanation": "The cached prefix is tools, then system, then messages, and a change at one level invalidates that level and everything after it. Tool definitions come first, so changing a name, description or parameter invalidates the entire cache. (Structured outputs' compiled-grammar cache does ignore description changes, but that's a different cache.) To add tools mid-session without this, the docs point to defer_loading with tool search, which appends definitions to the history instead of changing the prefix.",
+          "covers": [
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "breakpoint-on-changing-block",
+          "type": "choice",
+          "prompt": "Your request has a large static system context in blocks 1 to 5, then block 6 with the current timestamp and the user's message. You put cache_control on block 6. Every response shows a large cache_creation_input_tokens and a cache_read_input_tokens of 0. Why?",
+          "options": [
+            "The 5-minute lifetime runs out between requests, so each one finds the entry expired and writes it again",
+            "Writes happen only at the breakpoint, whose prefix includes the timestamp, so nothing is ever written at block 5",
+            "The lookback is still warming up; after a few more requests it will find and cache the static blocks 1 to 5",
+            "Explicit breakpoints can't go in the messages array, so only automatic caching can cache conversation blocks"
+          ],
+          "answer": 1,
+          "explanation": "This is the docs' \"common mistake\". A breakpoint writes exactly one entry, a hash of the prefix ending at that block, and the timestamp makes that hash different every time. The lookback walks backward looking for entries that earlier requests wrote, not for content that happens to be stable, and none were written at blocks 1 to 5. So every request pays for a write and never gets a read. The fix is to put cache_control on block 5, the last block that is the same across requests. Automatic caching has the same problem here, since it marks the last block, which is the one that changes.",
+          "covers": [
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "cache-usage-fields",
+          "type": "choice",
+          "prompt": "On turn 2 of a cached agent conversation, which usage numbers show that the cache worked?",
+          "options": [
+            "A large cache_creation_input_tokens, showing the shared prefix was stored again for the next turn",
+            "A large cache_read_input_tokens, with input_tokens counting only what follows the last breakpoint",
+            "An input_tokens equal to the whole prompt, plus a cache_hit flag in usage that is set to true",
+            "A lower output_tokens than on turn 1, since the cached prompt doesn't have to be regenerated"
+          ],
+          "answer": 1,
+          "explanation": "usage splits the input three ways: cache_read_input_tokens (read from cache), cache_creation_input_tokens (written to cache on this request) and input_tokens (only the tokens after the last breakpoint). A working cache shows a large read and a small input_tokens; the total input is the sum of all three. A large creation count on every turn means you keep writing and never reading. There's no cache_hit flag, and caching affects input, not output.",
+          "covers": [
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "cache-refreshes-on-use",
+          "type": "choice",
+          "prompt": "Your agent sends a request every two minutes for an hour, each reusing the same cached prefix with the default cache lifetime. What happens to the cache?",
+          "options": [
+            "It expires five minutes after the first write, so you pay for a fresh write every five minutes",
+            "Each read refreshes its lifetime at no extra cost, so the prefix stays cached for the whole hour",
+            "It survives only with the 1-hour cache, since the default lifetime never outlasts a single turn",
+            "Each read refreshes its lifetime but is billed as a new write, so the hour costs as much as no cache"
+          ],
+          "answer": 1,
+          "explanation": "The default lifetime is 5 minutes, and the docs say the cache is refreshed for no additional cost each time the cached content is used, so a steady stream of requests keeps it alive. Reads are billed at a small fraction of the base input price, not as writes. One subtlety: the lifetime is measured from the start of the request that reads or writes, so a response that takes minutes to stream eats into the time left for the follow-up.",
+          "covers": [
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "deferred-tools-keep-cache",
+          "type": "choice",
+          "prompt": "Your agent has hundreds of possible tools, and you want it to pick up new ones partway through a session without losing its cache. Which approach do the docs describe?",
+          "options": [
+            "Append each new tool to the end of the tools array, so that only the last definition is processed fresh",
+            "Put new tool definitions in the system prompt, which comes after tools, so only system and messages miss",
+            "Mark tools with defer_loading and let tool search add them to the history, leaving the prefix untouched",
+            "Start a new conversation whenever a tool is added, carrying a summary over so the old cache isn't needed"
+          ],
+          "answer": 2,
+          "explanation": "Deferred tools aren't part of the cached prefix. When the model finds one through tool search, its definition is appended to the conversation as a tool_reference block, so the prefix and its cache stay intact on every turn. Appending to the tools array still modifies tool definitions, which invalidates the whole cache, and moving definitions into the system prompt loses the system and message caches, which is most of the prefix.",
+          "covers": [
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "opus-cost-lever",
+          "type": "choice",
+          "prompt": "Your agent runs on Claude Opus 5.5 and costs too much. Which single setting should you change first?",
+          "options": [
+            "Set thinking to disabled, so the model answers straight away with no thinking tokens and no loss in quality",
+            "Lower max_tokens, so the model sees a smaller budget and plans shorter, cheaper reasoning to fit inside it",
+            "Set the thinking display to omitted, so thinking tokens no longer appear in the response or on the bill",
+            "Lower output_config.effort, which scales down all output tokens, thinking included, at some capability cost"
+          ],
+          "answer": 3,
+          "explanation": "On Opus 5.5 adaptive thinking is always on and effort is the primary control for how much the model reasons and what a request costs; the docs say to lower effort first for cost or latency. Opus 5.5 rejects thinking: disabled with a 400 at every effort level. max_tokens is a hard cap that cuts the response off at the limit, not a budget the model plans around. And omitted thinking is billed the same as summarized: the tokens are still generated, just not shown.",
+          "covers": [
+            "models/settings/thinking-and-effort"
+          ]
+        },
+        {
+          "id": "effort-change-breaks-cache",
+          "type": "choice",
+          "prompt": "Halfway through a long, cached Claude Opus 5.5 session, you change the request's top-level effort from medium to low. What does that cost, and what's the better way?",
+          "options": [
+            "Nothing, since effort shapes only the output tokens and the prompt cache covers input tokens alone",
+            "It can invalidate the cache, since effort is rendered into the prompt; a per-message effort keeps it",
+            "The API rejects it, since effort can only be set on the first request of a conversation and then fixed",
+            "Only the earlier thinking blocks are billed again, while the rest of the prefix is still read from cache"
+          ],
+          "answer": 1,
+          "explanation": "The thinking configuration and the resolved effort level are rendered into the prompt itself, so changing the top-level effort changes the prompt: message-level breakpoints miss, on some models tool and system breakpoints too, and the docs say to treat any top-level effort change as invalidating the whole cache. Opus 5.5 supports per-message effort, a role \"system\" message inside messages, which changes the level and leaves the cached prefix intact. Without that, pick a level at the start and keep it.",
+          "covers": [
+            "models/settings/thinking-and-effort",
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "pass-thinking-back",
+          "type": "choice",
+          "prompt": "In a tool-use loop with thinking on, your code drops the thinking blocks from the assistant message before sending back the tool results, to save tokens. What's wrong with that?",
+          "options": [
+            "Nothing, because the API discards thinking blocks in requests anyway, so dropping them trims the body",
+            "Thinking blocks should be summarised, not dropped, so the model keeps the gist of its reasoning cheaply",
+            "Within a tool-use turn they must go back complete and unmodified, since the model continues from them",
+            "Only the signature matters to the API, so keep each block's signature field and drop its thinking text"
+          ],
+          "answer": 2,
+          "explanation": "A tool call pauses a single assistant turn; when you return the result, Claude carries on building that same response, so its reasoning must still be there. The docs make it a requirement: within a tool-use turn, pass every thinking block back complete and unmodified, alongside its tool_use block. Edited blocks are rejected with a 400 error. Outside tool use, older turns' thinking may be dropped, and you don't need to prune it yourself: the API filters prior blocks and bills only for those it keeps.",
+          "covers": [
+            "models/settings/thinking-and-effort"
+          ]
+        },
+        {
+          "id": "effort-shapes-tool-calls",
+          "type": "choice",
+          "prompt": "You lower the effort level on a tool-using agent. How does its behaviour change?",
+          "options": [
+            "Only its thinking shrinks; tool calls and replies stay the same, since effort applies to thinking alone",
+            "It makes more tool calls, using lookups to make up for the reasoning it no longer does while thinking",
+            "It makes fewer tool calls, combines operations, skips the preamble and confirms the work tersely",
+            "It makes the same tool calls, but its replies are cut off sooner, because effort lowers max_tokens"
+          ],
+          "answer": 2,
+          "explanation": "Effort affects every output token, not only thinking: text, tool calls and their arguments too. The Effort page lists what lower effort tends to do with tools: combine operations into fewer calls, make fewer calls, go straight to action without preamble, and confirm tersely. Higher effort makes more calls and explains its plan. Effort is a behavioural signal, separate from max_tokens, which stays a hard limit you set yourself.",
+          "covers": [
+            "models/settings/thinking-and-effort"
+          ]
+        },
+        {
+          "id": "tool-result-round-trip",
+          "type": "choice",
+          "prompt": "After a response with stop_reason \"tool_use\", what does your next request contain?",
+          "options": [
+            "Just a new user message with the tool results, since the API keeps the assistant's call from before",
+            "The earlier messages, the assistant's content unchanged, then a user message led by tool_result blocks",
+            "The earlier messages, then a message with the role \"tool\" holding each result under the tool's name",
+            "The earlier messages, with the tool output moved into the system prompt so it's treated as trusted fact"
+          ],
+          "answer": 1,
+          "explanation": "The API is stateless, so you resend the conversation: the earlier messages, the response's content unchanged as an assistant message, then a user message with one tool_result per tool_use block, matched by tool_use_id. The tool_result blocks must come first in that message, before any text. Claude's API has no separate tool role; results live in user messages. And tool output often carries untrusted content, so the docs say to keep it inside tool_result blocks, not in the system prompt.",
+          "covers": [
+            "models/settings/tool-use"
+          ]
+        },
+        {
+          "id": "report-failed-tool",
+          "type": "choice",
+          "prompt": "Claude returns two tool_use blocks in one response. One tool succeeds and the other times out. What should your next request send?",
+          "options": [
+            "Only the successful tool_result, leaving out the failed call so the model notices the gap and retries",
+            "A tool_result for each call, the failed one with is_error set and a message on what failed and what to try",
+            "A text block explaining the timeout, followed by the successful tool_result, in the same user message",
+            "Nothing yet: retry the failed tool in your own code until it succeeds, then send both results together"
+          ],
+          "answer": 1,
+          "explanation": "Every tool_use block needs a tool_result in the next user message, even when the tool failed; a missing one is an error. For the failure, set is_error to true and write an instructive message (what went wrong, what to try next) rather than a bare \"failed\", so Claude can retry, adapt or tell the user. Text must come after the tool results, never before. Silent retries in your own code can hang the turn; the docs suggest limiting how many retries your loop allows.",
+          "covers": [
+            "models/settings/tool-use"
+          ]
+        },
+        {
+          "id": "describe-tools-fully",
+          "type": "choice",
+          "prompt": "Claude often calls your search_orders tool when get_order_status was the right one, or passes the wrong kind of id. What do the readings say to fix first?",
+          "options": [
+            "Force the right tool on each request with tool_choice, so the model has no chance to pick a wrong one",
+            "Split every action into its own narrowly named tool, so no tool name leaves any room for confusion",
+            "Write much fuller descriptions: what each tool does, when to use it or not, what each parameter means",
+            "Cut each description down to a line, so the tool list takes less context and is quicker to scan"
+          ],
+          "answer": 2,
+          "explanation": "Define tools calls detailed descriptions \"by far the most important factor in tool performance\": what the tool does, when to use it and when not, what each parameter means, and its caveats, in at least 3 to 4 sentences. Building Effective Agents says the same about the agent-computer interface: put yourself in the model's shoes and write the docstring you'd give a junior developer. The docs recommend consolidating related operations into fewer tools rather than splitting them, and forcing a tool needs you to know the answer in advance (Opus 5.5 and Sonnet 5.5 reject forced tool use anyway).",
+          "covers": [
+            "models/settings/tool-use",
+            "models/building-effective-agents/read"
+          ]
+        },
+        {
+          "id": "regex-means-tool",
+          "type": "choice",
+          "prompt": "Your support feature asks Claude whether a refund should be approved, then runs a regex over its prose to find \"approve\" or \"deny\". What do the docs suggest?",
+          "options": [
+            "Tell it to put the decision in bold at the very end, so the regex has a fixed place to look for it",
+            "Raise the effort level, so the model words its decisions the same way each time and the regex holds",
+            "Make the decision a tool call or a structured output, so a schema fixes its shape instead of a regex",
+            "Keep the regex and add a second model call that checks the answer and rewrites it when it's unclear"
+          ],
+          "answer": 2,
+          "explanation": "How tool use works gives this exact sign: if you're writing a regex to extract a decision from model output, that decision should have been a tool call; parsing free text to recover structured intent means the structure belongs in a schema. Structured outputs do the same for a final answer, guaranteeing JSON that matches your schema. Formatting requests, effort and a checking call all leave you parsing prose, which can still vary.",
+          "covers": [
+            "models/settings/tool-use",
+            "models/prompting/read"
+          ]
+        },
+        {
+          "id": "structured-vs-prompted-json",
+          "type": "choice",
+          "prompt": "Your feature's output feeds another program. What do structured outputs guarantee that asking for JSON in the prompt does not?",
+          "options": [
+            "That the values are correct, because the API checks every field against the input before replying",
+            "Nothing at runtime: the schema is a stronger hint in the prompt, so you still retry on broken JSON",
+            "Valid JSON that matches your schema's fields and types, because decoding is constrained by it",
+            "A faster reply, because with a schema set the model skips thinking and writes the JSON straight away"
+          ],
+          "answer": 2,
+          "explanation": "Asking for JSON in the prompt can still produce syntax errors, missing required fields or wrong types. Structured outputs use constrained decoding against your schema, so the output parses and has the required fields and types, with no retries for schema violations. They say nothing about whether the values are right. Exceptions remain: a refusal or a max_tokens cutoff can leave output that doesn't match, so check stop_reason. The grammar doesn't apply to thinking, and the first request with a new schema is slower while the grammar compiles.",
+          "covers": [
+            "models/prompting/read"
+          ]
+        },
+        {
+          "id": "explain-the-why",
+          "type": "choice",
+          "prompt": "Your voice assistant's prompt says \"NEVER use ellipses\", yet they still turn up now and then. What change do the prompting docs recommend?",
+          "options": [
+            "Say why: the reply is read aloud by a text-to-speech engine that can't pronounce ellipses",
+            "Make it louder: CRITICAL and MUST in capitals, repeated at both the top and end of the prompt",
+            "Prefill the start of the assistant's reply with text in the right style for it to continue",
+            "List every punctuation mark it may not use, so the rule leaves no gap for it to slip through"
+          ],
+          "answer": 0,
+          "explanation": "This is the docs' own example: giving the motivation (\"your response will be read aloud by a text-to-speech engine...\") works better than a bare rule, because Claude can generalise from the explanation. The docs also warn that aggressive CRITICAL/MUST language can make newer models overtrigger, and prefilling the last assistant turn returns a 400 error on Claude 4.6 and later models. They suggest saying what to do rather than listing what not to do.",
+          "covers": [
+            "models/prompting/read"
+          ]
+        },
+        {
+          "id": "long-document-layout",
+          "type": "choice",
+          "prompt": "You're writing a prompt that asks questions about a 40k-token contract. How do the prompting docs suggest laying it out?",
+          "options": [
+            "Instructions and question first, then the contract, so the model knows what to look for as it reads",
+            "The contract in the system prompt and the question in the user turn, so it treats the contract as rules",
+            "The contract at the top in its own XML tags, with the instructions and the question after it at the end",
+            "The question repeated beside each relevant clause, so the model never has to search the whole contract"
+          ],
+          "answer": 2,
+          "explanation": "For long inputs the docs say to put the long-form data at the top, above the query, instructions and examples; queries at the end improved response quality by up to 30 percent in their tests. Wrapping the document in its own tags (such as <document> with <document_content> and <source>) keeps the data apart from the instructions, so the model doesn't mistake one for the other. Putting the contract in the system prompt invites exactly that confusion, treating data as instructions. Asking Claude to quote the relevant clauses first also helps on long documents.",
+          "covers": [
+            "models/prompting/read"
+          ]
+        },
+        {
+          "id": "diverse-examples",
+          "type": "choice",
+          "prompt": "You give a sentiment classifier three few-shot examples, all short positive reviews. Now long negative reviews are sometimes labelled positive. What does the guidance point to?",
+          "options": [
+            "Remove the examples, since few-shot prompting only helps base models and gets in assistants' way",
+            "Make the examples diverse enough to cover edge cases, and wrap them in tags apart from instructions",
+            "Add more examples just like the first three, since consistency between examples is what steers output",
+            "Move the examples after the review being labelled, so the model reads its input before any pattern"
+          ],
+          "answer": 1,
+          "explanation": "Examples are one of the most reliable ways to steer output, but the model copies whatever pattern they share, including ones you didn't intend, like \"short and positive\". The docs ask for examples that are relevant (mirror real inputs), diverse (cover edge cases and vary enough to avoid unintended patterns) and structured (in <example> tags so Claude can tell them from instructions), with 3 to 5 as a good number. Karpathy shows few-shot prompting steering base models, but it works on assistant models too; it's the docs' standard advice for them.",
+          "covers": [
+            "models/prompting/read"
+          ]
+        },
+        {
+          "id": "workflow-or-agent",
+          "type": "choice",
+          "prompt": "Which of these is an agent, rather than a workflow, in Anthropic's sense?",
+          "options": [
+            "A pipeline whose code calls a model to draft a reply, then calls it again to translate the draft",
+            "A classifier call whose label the code uses to send each ticket to one of three tailored prompts",
+            "A loop in which the model picks the next tool from earlier results until it judges the task done",
+            "A fan-out in which the code sends a document to five prompts at once and merges their answers"
+          ],
+          "answer": 2,
+          "explanation": "Building Effective Agents draws the line by who controls the path. Workflows orchestrate models and tools through predefined code paths: prompt chaining (draft then translate), routing (classify then dispatch) and parallelization (fan out then merge) all run the path the code lays down. An agent is a system where the model dynamically directs its own process and tool use; in practice it's a model using tools in a loop, based on feedback from the environment, until it decides it's done or hits a stopping condition.",
+          "covers": [
+            "models/building-effective-agents/read"
+          ]
+        },
+        {
+          "id": "start-simple",
+          "type": "choice",
+          "prompt": "Your team wants to answer customer FAQs from a fixed set of help articles and proposes a multi-agent system. What does Building Effective Agents advise?",
+          "options": [
+            "Start with an agent framework, so you can add agents later on without having to rewrite the system",
+            "Start with one model call using retrieval and examples, and add steps only when they measurably help",
+            "Start with an autonomous agent, since it adapts to any question and runs cheaper than fixed workflows",
+            "Start with orchestrator-workers, since FAQs vary and the subtasks for each can't be predicted up front"
+          ],
+          "answer": 1,
+          "explanation": "The post's core advice is to find the simplest solution possible and add complexity only when it demonstrably improves outcomes; for many applications, optimising a single LLM call with retrieval and in-context examples is enough. Agentic systems trade latency and cost for performance, and agents in particular cost more and can compound errors. Frameworks can hide the prompts and responses and tempt you into extra complexity, so it suggests starting with the API directly.",
+          "covers": [
+            "models/building-effective-agents/read"
+          ]
+        },
+        {
+          "id": "orchestrator-workers-fit",
+          "type": "choice",
+          "prompt": "A coding feature must make changes whose number of files, and the kind of edit in each, depend on the request. Which pattern fits?",
+          "options": [
+            "Prompt chaining, because each file can be edited in a fixed sequence of calls with programmatic gates in between",
+            "Parallelization, because the files can be split up front into fixed subtasks that run side by side",
+            "Routing, because each request can be classified once and sent to a prompt for that kind of edit",
+            "Orchestrator-workers, because a central model works out the subtasks from the request and hands them out"
+          ],
+          "answer": 3,
+          "explanation": "The post uses this very example for orchestrator-workers: in coding, the number of files to change and the nature of each change depend on the task. It looks like parallelization, but the key difference is flexibility: parallel subtasks are defined in advance, while an orchestrator decides them from the specific input and then synthesises the workers' results. Chaining and routing both assume a fixed, known decomposition.",
+          "covers": [
+            "models/building-effective-agents/read"
+          ]
+        },
+        {
+          "id": "poka-yoke-tools",
+          "type": "choice",
+          "prompt": "Your agent's file tool takes relative paths, and after the agent changes directory it starts editing the wrong files. What does Building Effective Agents suggest?",
+          "options": [
+            "Add a warning about relative paths to the system prompt, and repeat it after each change of directory",
+            "Change the tool so it requires absolute paths, which makes that kind of mistake hard to make at all",
+            "Give the agent a pwd tool, and tell it to check where it is before each file operation that it makes",
+            "Add an evaluator model that reviews every file path the agent uses before the tool is allowed to run"
+          ],
+          "answer": 1,
+          "explanation": "This happened to Anthropic's own SWE-bench agent, and their fix was to change the tool to always require absolute paths, after which the model used it flawlessly. The principle is to poka-yoke your tools: change the arguments so mistakes are harder to make, rather than relying on instructions or extra checks to catch them. They report spending more time optimising tools than the overall prompt.",
+          "covers": [
+            "models/building-effective-agents/read"
+          ]
+        },
+        {
+          "id": "bound-the-loop",
+          "type": "choice",
+          "prompt": "Your agent sometimes keeps calling a failing tool, retrying for dozens of turns and running up cost. What do the readings recommend building in?",
+          "options": [
+            "A stopping condition such as a maximum number of iterations, with retries of failing calls capped too",
+            "A higher effort level, so the model reasons for longer before each call and therefore retries less often",
+            "A larger max_tokens, so the model can finish its whole plan within one response instead of many",
+            "Forced tool use with tool_choice, so that every turn has to make progress by calling some tool"
+          ],
+          "answer": 0,
+          "explanation": "Building Effective Agents notes that agents' autonomy means higher costs and compounding errors, and that it's common to include stopping conditions, such as a maximum number of iterations, to keep control. Handle tool calls says the same for errors: after an is_error result Claude may call the tool again, so limit how many retries your loop allows. More effort or tokens don't bound the loop, and forcing a tool call on every turn takes away the model's way to finish with a plain answer.",
+          "covers": [
+            "models/building-effective-agents/read",
+            "models/settings/tool-use"
+          ]
+        },
+        {
+          "id": "stateless-replay",
+          "type": "choice",
+          "prompt": "Each turn of a long chat with a coding agent uses more input tokens than the one before. Why, and what keeps the cost down?",
+          "options": [
+            "The model keeps the chat on its server and bills storage per turn; trimming old turns cuts that fee",
+            "The model is stateless, so the harness resends the whole chat; caching makes the repeated prefix cheap",
+            "The model re-reads its training data more deeply as a chat grows; lower effort caps that extra work",
+            "The model writes longer replies as context grows; asking for shorter replies stops the input from growing"
+          ],
+          "answer": 1,
+          "explanation": "Willison: LLMs are stateless, so the software around them replays the entire conversation on every turn, and input tokens grow each time. Providers offset this with a cheaper rate for cached input, and coding agents avoid modifying earlier content so the cache keeps hitting. The prompt caching docs show the same in automatic caching: each request reads the earlier turns from cache and writes only the new ones.",
+          "covers": [
+            "models/agentic-patterns/how-coding-agents-work",
+            "models/settings/prompt-caching"
+          ]
+        },
+        {
+          "id": "subagent-earns-its-place",
+          "type": "choice",
+          "prompt": "When does Simon Willison say a subagent earns its place in a coding agent?",
+          "options": [
+            "When a task needs a specialist, because the root agent can't properly review or debug its own output",
+            "When work would flood the parent's context, such as exploring a repo, and only a summary is needed",
+            "When the parent needs every detail of the work, because the subagent shares the parent's context",
+            "When a task is hard, because several subagents voting on each step make the answer more reliable"
+          ],
+          "answer": 1,
+          "explanation": "A subagent is a fresh copy of the agent with a new context window. Its main value, Willison says, is preserving the root agent's valuable context and handling token-heavy operations: an Explore subagent reads the repo and returns a summary, and a test-runner subagent hides verbose output and reports just the failures. Parallel subagents also speed up independent work. He warns against going overboard with specialists: the root agent is perfectly capable of reviewing or debugging its own output if it has the tokens to spare.",
+          "covers": [
+            "models/agentic-patterns/subagents"
+          ]
+        },
+        {
+          "id": "red-before-green",
+          "type": "choice",
+          "prompt": "You ask an agent to use red/green TDD. Why does it matter that it runs the new tests and watches them fail before writing the code?",
+          "options": [
+            "A failing run shows the tests really exercise the new behaviour, instead of passing already",
+            "A failing run gives the model an error trace that it can copy from as it writes the code",
+            "A failing run clears the test cache, so the later passing run reflects the freshly written code",
+            "A failing run is recorded as red in the commit history, which reviewers check to verify TDD"
+          ],
+          "answer": 0,
+          "explanation": "Willison: if you skip confirming that the tests fail, you risk writing a test that already passes, which then fails to exercise and confirm your new implementation. Red is watching the tests fail; green is confirming they now pass. Test-first work guards against the two common agent mistakes, code that doesn't work and code that's never used, and leaves a regression suite behind.",
+          "covers": [
+            "models/agentic-patterns/red-green-tdd"
+          ]
+        },
+        {
+          "id": "review-before-the-pr",
+          "type": "choice",
+          "prompt": "An agent has written a 1,500-line change for you. According to Willison, what should happen before you open a pull request?",
+          "options": [
+            "Open it as it is, noting that an agent wrote it, so reviewers know to check it with extra care",
+            "Have a second agent review it and attach that review, so your colleagues needn't read it closely",
+            "Confirm yourself that it works, split it into reviewable pieces, and check the agent's description",
+            "Keep it as one large PR, so that the reviewers can see the whole change in context in a single place"
+          ],
+          "answer": 2,
+          "explanation": "Willison's anti-pattern is inflicting unreviewed code on collaborators: if you haven't made sure it works, you're delegating the real work to reviewers, and the initial review pass is your responsibility. A good agentic PR works and you're confident it does, is small enough to review (several small PRs beat one big one), gives context on the goal, and has a description you've read and validated yourself. He also suggests including evidence of your own testing, such as notes or screenshots.",
+          "covers": [
+            "models/agentic-patterns/anti-patterns"
+          ]
+        },
+        {
+          "id": "walk-the-tool-loop",
+          "type": "free",
+          "prompt": "Walk through one full turn of the tool-use loop with a tool your code runs: what the model returns, what you send back, and how you report a tool that failed.",
+          "rubric": [
+            {
+              "point": "The response has stop_reason \"tool_use\" and one or more tool_use blocks, each with an id, the tool's name and an input matching its schema",
+              "covers": [
+                "models/settings/tool-use"
+              ]
+            },
+            {
+              "point": "Your code runs each named tool with its input; the model never runs anything itself, it only asks",
+              "covers": [
+                "models/settings/tool-use",
+                "models/agentic-patterns/how-coding-agents-work"
+              ]
+            },
+            {
+              "point": "The next request resends the earlier messages and the assistant's content unchanged, then a user message with a tool_result for every tool_use, matched by tool_use_id and placed before any text",
+              "covers": [
+                "models/settings/tool-use"
+              ]
+            },
+            {
+              "point": "A failed tool still gets a tool_result, with is_error set to true and a message saying what went wrong and what to try next",
+              "covers": [
+                "models/settings/tool-use"
+              ]
+            },
+            {
+              "point": "The loop repeats while stop_reason is \"tool_use\" and stops on any other stop reason, such as end_turn",
+              "covers": [
+                "models/settings/tool-use"
+              ]
+            }
+          ],
+          "modelAnswer": "Claude's response comes back with stop_reason \"tool_use\" and one or more tool_use blocks, each carrying an id, the tool name and an input object that follows the tool's input_schema. Claude doesn't run anything: my code runs each named tool with that input. Then I send a new request with the same tools, containing the earlier messages, the response's content unchanged as an assistant message, and a user message holding one tool_result per tool_use, each with the matching tool_use_id, with the tool_result blocks before any text. If a tool failed, it still gets its tool_result, with is_error: true and an instructive message, like \"Rate limit exceeded, retry after 60 seconds\", so Claude can retry, adapt or tell the user. If the next response's stop_reason is tool_use again, I repeat; any other stop reason, such as end_turn, ends the loop."
+        },
+        {
+          "id": "why-answers-vary",
+          "type": "free",
+          "prompt": "Using what microgpt does at each step, explain why the same prompt can give different answers.",
+          "rubric": [
+            {
+              "point": "At each step the model outputs a score for every token in its vocabulary, which softmax turns into probabilities",
+              "covers": [
+                "models/microgpt/read"
+              ]
+            },
+            {
+              "point": "Sampling draws the next token at random in proportion to those probabilities, rather than always taking the likeliest one",
+              "covers": [
+                "models/microgpt/read"
+              ]
+            },
+            {
+              "point": "The drawn token is fed back in as the next input, so one different early pick changes everything that follows",
+              "covers": [
+                "models/microgpt/read"
+              ]
+            },
+            {
+              "point": "Temperature reshapes the distribution: lower makes output more predictable, approaching always picking the top token, higher makes it more varied",
+              "covers": [
+                "models/microgpt/read",
+                "models/microgpt/run"
+              ]
+            }
+          ],
+          "modelAnswer": "At each position microgpt's forward pass outputs one logit for every token in the vocabulary, and softmax turns those into a probability distribution over what comes next. The inference loop doesn't take the top token: it samples one at random, weighted by the probabilities, so a token with a 30 percent chance gets picked about three times in ten. That token is appended and fed back in, so if an early pick differs, everything after it is conditioned on something different and the output diverges. Temperature divides the logits before softmax: lower values sharpen the distribution, so outputs become more repeatable and approach greedy decoding near zero, while higher values flatten it for more varied output. A chat model works the same way, just at a much larger scale."
+        },
+        {
+          "id": "cheaper-opus-agent",
+          "type": "free",
+          "prompt": "Your agent runs on Claude Opus 5.5 and costs too much. Which one setting would you change, what does it trade away, and why shouldn't you change it in the middle of a cached conversation?",
+          "rubric": [
+            {
+              "point": "Lower output_config.effort, the main cost lever on Opus 5.5, where thinking is always on and can't be disabled",
+              "covers": [
+                "models/settings/thinking-and-effort"
+              ]
+            },
+            {
+              "point": "Effort scales every output token, thinking, text and tool calls alike, so the trade is some capability: less thinking and fewer, terser tool calls",
+              "covers": [
+                "models/settings/thinking-and-effort"
+              ]
+            },
+            {
+              "point": "The effort level is rendered into the prompt, so changing the top-level value mid-conversation can invalidate the cached prefix, which is then written again instead of read cheaply",
+              "covers": [
+                "models/settings/thinking-and-effort",
+                "models/settings/prompt-caching"
+              ]
+            },
+            {
+              "point": "Choose the level at the start of a session, or on Opus 5.5 change it with a per-message effort in a system message, which keeps the cache",
+              "covers": [
+                "models/settings/thinking-and-effort"
+              ]
+            },
+            {
+              "point": "Confirm the cache still works from usage: cache_read_input_tokens stays large and cache_creation_input_tokens small",
+              "covers": [
+                "models/settings/prompt-caching"
+              ]
+            }
+          ],
+          "modelAnswer": "I'd lower output_config.effort. On Opus 5.5 thinking is always on and can't be disabled, and effort is the main control over how much the model reasons and so what a request costs. It scales all output, thinking, text and tool calls, so the trade is some capability: the model thinks less, makes fewer and terser tool calls and may be shallower on hard problems, which I'd check against my evals. I wouldn't change the top-level value mid-conversation, because effort is rendered into the prompt: a change can invalidate the cached prefix, so the next request pays for a fresh cache write of the whole history instead of a cheap read. I'd pick the level at the start, or on Opus 5.5 change it with a per-message effort sent as a system message, which leaves the prefix intact. To confirm, I'd watch usage: cache_read_input_tokens should stay large and cache_creation_input_tokens small."
+        }
+      ]
     }
   }
 }
