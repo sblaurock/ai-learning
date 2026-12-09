@@ -163,7 +163,7 @@ authentication, so it must not be reachable from the local network.
   makes the last click win per task rather than per file.
 - **Writes must be `application/json`**, or the server answers `415`. A web
   page on another site can only send that content type after a CORS preflight
-  this server never approves, so a malicious page can't tick boxes through a
+  this server never approves, so a malicious page can't mark tasks done through a
   form post.
 - **Oversized bodies get a `413`.** The body is capped, since a task update is
   tiny. The server drains the rest of an oversized request instead of
@@ -182,28 +182,40 @@ authentication, so it must not be reachable from the local network.
 
 ## The page
 
-- **Layout:** a sidebar lists every chapter with its progress bar, with
-  optional chapters under a divider. The main pane shows one chapter. The open
-  chapter is in the URL hash (`#models`), so a reload keeps the place without
-  storing anything.
-- **Sections** show their title, summary, computed time and a done count.
-  A section with a single task shows as one checkbox, not a header over a
-  one-item list.
-- **Tasks are one line:** checkbox, title, link chips, time. A ▸ toggle opens
-  the read, skip and check notes. The first unfinished task in the chapter is
-  marked with a rust rule at its left edge, and its notes open by default if it
-  has any, so the next step is always visible.
+- **Layout:** a sidebar lists every chapter with a status mark, with
+  optional chapters under their own heading and the date the content was last
+  checked at the foot. The main pane shows one chapter. The open chapter is in
+  the URL hash (`#models`), so a reload keeps the place without storing
+  anything. The curriculum's intro sits above the first chapter, open until
+  the first task is done and collapsed after that.
+- **One status mark everywhere:** an empty ring for not started, a ring
+  filling like a pie for partly done (sections and chapters), a filled green
+  tick for done, and a rust ring with a dot for the next task. The mark is
+  decorative; the text beside it says the same for screen readers.
+- **Sections** are cards showing their title, summary, a done count and
+  computed time. A section with a single task is a card holding that one task,
+  titled by the section, not a header over a one-item list.
+- **Tasks are one row:** status mark, title, time. The whole row is a button
+  that opens the task to its links, its read, skip and check notes, and a
+  **Mark as complete** button. A plain checkbox was tried first; it put the
+  action ahead of the material, and a row of checkboxes and link chips read as
+  clutter. The first unfinished task in the chapter is the next task: it takes
+  the rust mark and opens by default, so the next step is always visible.
+  Marking it complete folds it away and opens the one after. A done task opens
+  to the date it was completed and **Mark as not complete**.
 - **Completion:** a section is done when all its tasks are; a chapter is done
   when all its required sections are (and, from phase 2, its quiz is passed).
   Gating is soft: every chapter is always open.
-- **Saving is optimistic.** A checkbox updates immediately and the request
-  goes in the background. If it fails, the checkbox reverts and a banner says
-  the save failed and that the server may not be running.
-- **Look:** an editorial palette (warm paper, a rust accent, thin rules) with
-  Source Sans 3 throughout, bundled with the app so it looks the same
-  everywhere and makes no third-party requests. Light and dark themes follow
-  the system setting. Below roughly tablet width the sidebar stacks above the
-  chapter.
+- **Saving is optimistic.** The task updates immediately and the request goes
+  in the background. If it fails, the change is undone and a banner says the
+  save failed and why that's likely.
+- **Look:** an editorial palette (warm paper, rust for what to do next, green
+  for what's done, thin rules) with Source Sans 3 throughout, bundled with the
+  app so it looks the same everywhere and makes no third-party requests. One
+  light theme: the page is used at a desk, and a second theme would double
+  every colour decision. Spacing comes from one scale, and every line of text
+  in a card starts at the same indent after the status column. Below roughly
+  tablet width the sidebar stacks above the chapter.
 - **Text is escaped when rendered.** Curriculum text is inserted as text, not
   HTML, so a stray `<` in someone's curriculum can't break the page. Links open
   in a new tab with `rel="noopener"`.
@@ -235,7 +247,7 @@ Recorded here because it shaped phase 1. Not built yet.
   but Chromium only, a permission prompt every session, and nowhere safe to
   hold an API key for phase 2 grading.
 - **Vite + React + a small API.** Familiar, but a framework and a build step
-  for one page of checkboxes is the deep stack this project set out to avoid.
+  for one checklist page is the deep stack this project set out to avoid.
 - **Parsing the Markdown plan directly.** Rejected: fragile against edits,
   and there is nothing stable to key progress to. A structured file with IDs
   survives re-planning.
