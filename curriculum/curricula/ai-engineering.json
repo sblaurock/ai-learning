@@ -345,22 +345,21 @@
           ]
         },
         {
-          "id": "ai-engineering-book",
-          "title": "Chip Huyen, AI Engineering (O'Reilly, 2025)",
-          "optional": true,
-          "summary": "The best book for the vocabulary of evaluation, RAG and agents. Those chapters have held up, though its model examples are dated. About $60.",
-          "tasks": [
-            { "id": "evaluation", "title": "The evaluation chapters", "minutes": 180 },
-            { "id": "rag-and-agents", "title": "The RAG and agents chapter", "minutes": 120 }
-          ]
-        },
-        {
           "id": "dlai-evaluating-agents",
           "title": "DeepLearning.AI, Evaluating AI Agents",
           "optional": true,
           "summary": "A free short course.",
           "tasks": [
             { "id": "take", "title": "Take the course", "minutes": 161, "links": [{ "label": "Course", "url": "https://www.deeplearning.ai/courses/evaluating-ai-agents" }] }
+          ]
+        },
+        {
+          "id": "ai-engineering-book",
+          "title": "Chip Huyen, AI Engineering (O'Reilly, 2025)",
+          "optional": true,
+          "summary": "A reference for breadth, not a requirement. The free reading in this curriculum already covers its evaluation and retrieval chapters. What it adds is one vendor-neutral book across the whole field, and its chapter on system architecture and user feedback is the best treatment of designing feedback loops into a product. Its model examples date from 2024. About $60; check whether your employer or library gives you O'Reilly's online library first.",
+          "tasks": [
+            { "id": "architecture-and-feedback", "title": "The chapter on AI engineering architecture and user feedback", "minutes": 120 }
           ]
         }
       ]
