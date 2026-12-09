@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CurriculumError, curriculumProblems, loadCurriculum, validateCurriculum } from '../lib/curriculum.ts';
@@ -83,15 +83,17 @@ test('validateCurriculum throws a CurriculumError listing the problems', () => {
   });
 });
 
-test('loadCurriculum reads a valid file', async () => {
+test('loadCurriculum reads a valid file', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'curriculum-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'sample.json');
   await writeFile(file, JSON.stringify(sampleCurriculum()));
   assert.deepEqual(await loadCurriculum(file), sampleCurriculum());
 });
 
-test('loadCurriculum reports invalid JSON as a CurriculumError', async () => {
+test('loadCurriculum reports invalid JSON as a CurriculumError', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'curriculum-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'bad.json');
   await writeFile(file, '{ "id": ');
   await assert.rejects(loadCurriculum(file), (err: unknown) => err instanceof CurriculumError && /invalid JSON/.test(err.message));

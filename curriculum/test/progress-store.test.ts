@@ -1,6 +1,6 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openProgressStore, progressFiles, UnknownTaskError } from '../lib/progress-store.ts';
@@ -8,8 +8,13 @@ import { openProgressStore, progressFiles, UnknownTaskError } from '../lib/progr
 const known = new Set(['one/solo/watch', 'one/pair/a']);
 const clock = () => new Date('2026-12-08T19:04:00.000Z');
 
+// Every test makes its own directory; they are all removed once the file is done.
+const tempDirs: string[] = [];
+after(() => Promise.all(tempDirs.map(dir => rm(dir, { recursive: true, force: true }))));
+
 async function setup(files: Record<string, unknown> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'progress-'));
+  tempDirs.push(dir);
   for (const [name, value] of Object.entries(files)) await writeFile(join(dir, name), JSON.stringify(value));
   return { dir, curriculum: join(dir, 'sample.json'), real: join(dir, 'sample.progress.json') };
 }
