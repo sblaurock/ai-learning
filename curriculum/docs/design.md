@@ -165,6 +165,14 @@ authentication, so it must not be reachable from the local network.
   page on another site can only send that content type after a CORS preflight
   this server never approves, so a malicious page can't tick boxes through a
   form post.
+- **Oversized bodies get a `413`.** The body is capped, since a task update is
+  tiny. The server drains the rest of an oversized request instead of
+  destroying the connection, so the client receives the `413` rather than a
+  reset.
+- **The `Host` header must name this server** (`127.0.0.1` or `localhost`, on
+  the port it is listening on), or the server answers `421`. Otherwise a page
+  on another site could rebind its own hostname to `127.0.0.1`, making its
+  requests same-origin and skipping the CORS protection above.
 - **Unknown task IDs are rejected** with `400`, so a page running against an
   edited curriculum can't write entries that can never be displayed.
 - **Atomic writes.** Each change writes a temporary file in the same
@@ -182,8 +190,9 @@ authentication, so it must not be reachable from the local network.
   A section with a single task shows as one checkbox, not a header over a
   one-item list.
 - **Tasks are one line:** checkbox, title, link chips, time. A ▸ toggle opens
-  the read, skip and check notes. The first unfinished task in the chapter
-  opens by default, so the next step is always visible.
+  the read, skip and check notes. The first unfinished task in the chapter is
+  marked with a rust rule at its left edge, and its notes open by default if it
+  has any, so the next step is always visible.
 - **Completion:** a section is done when all its tasks are; a chapter is done
   when all its required sections are (and, from phase 2, its quiz is passed).
   Gating is soft: every chapter is always open.

@@ -69,7 +69,9 @@ function currentChapter() {
 }
 
 function chapterFromHash() {
-  const id = decodeURIComponent(location.hash.slice(1));
+  // Chapter IDs are validated slugs, so they never need decoding, and
+  // decoding a malformed hash would throw.
+  const id = location.hash.slice(1);
   return data.curriculum.chapters.some(c => c.id === id) ? id : data.curriculum.chapters[0].id;
 }
 
@@ -98,7 +100,7 @@ function chapterLink(chapter) {
   const stats = chapterStats(data.progress, chapter);
   const current = chapter.id === ui.chapterId;
   return h('li', {},
-    h('a', { href: `#${chapter.id}`, class: current ? 'chapter-link current' : 'chapter-link', 'aria-current': current ? 'page' : undefined },
+    h('a', { href: `#${chapter.id}`, 'data-focus-key': `chapter:${chapter.id}`, class: current ? 'chapter-link current' : 'chapter-link', 'aria-current': current ? 'page' : undefined },
       h('span', { class: 'chapter-link-row' },
         h('span', {}, chapterLabel(chapter)),
         h('span', { class: 'count' }, `${stats.sectionsDone}/${stats.sectionsTotal}`)),
@@ -131,10 +133,13 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
   const done = isTaskDone(data.progress, path);
   const hasNotes = Boolean(task.read || task.skip || task.check);
   const open = hasNotes && isOpen(path, next);
+  // Collision-free only because the ID slug pattern forbids "--" inside an ID.
   const domId = path.replaceAll('/', '--');
   const label = h('label', { for: `check-${domId}` }, title);
 
-  return h('div', { class: done ? 'task done' : 'task' },
+  const classes = ['task', done && 'done', path === next && 'next'].filter(Boolean).join(' ');
+
+  return h('div', { class: classes },
     h('div', { class: 'task-row' },
       h('input', { type: 'checkbox', id: `check-${domId}`, class: 'check', checked: done, 'data-path': path, 'data-focus-key': `check:${path}` }),
       hasNotes
@@ -211,6 +216,12 @@ function render() {
   }
 }
 
+/** @param {string} path @param {Progress['tasks'][string] | undefined} previous */
+function rollback(path, previous) {
+  if (previous === undefined) delete data.progress.tasks[path];
+  else data.progress.tasks[path] = previous;
+}
+
 /** @param {string} path @param {boolean} done */
 async function setTask(path, done) {
   // Optimistic: show the change at once, and undo it if the save fails.
@@ -224,11 +235,17 @@ async function setTask(path, done) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: path, done }),
     });
+    if (res.status >= 400 && res.status < 500) {
+      // The server understood and refused, typically a task an edited
+      // curriculum no longer has, so a running server isn't the problem.
+      rollback(path, previous);
+      ui.error = "Couldn't save that change. The curriculum may have changed; reload the page.";
+      return render();
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     data.progress = await res.json();
   } catch {
-    if (previous === undefined) delete data.progress.tasks[path];
-    else data.progress.tasks[path] = previous;
+    rollback(path, previous);
     ui.error = "Couldn't save that change. Is the server still running?";
   }
   render();

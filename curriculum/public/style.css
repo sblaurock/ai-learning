@@ -98,7 +98,10 @@ a { color: var(--accent); }
 
 .tasks { list-style: none; margin: .4rem 0 0; padding: 0; }
 .tasks > li { border-top: 1px solid var(--rule); }
-.task { padding: .45rem 0; }
+.task { padding: .45rem 0 .45rem .6rem; }
+/* Marks where to pick up. The padding above is constant, so the row doesn't
+   shift sideways when the marker moves to another task. */
+.task.next { box-shadow: inset 3px 0 0 var(--accent); }
 .task-row { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .55rem; }
 .task-title { flex: 1 1 12rem; margin: 0; font-size: 1rem; font-weight: 400; }
 .section > .task > .task-row .task-title { font-size: 1.05rem; font-weight: 600; }
