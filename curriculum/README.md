@@ -1,52 +1,56 @@
 # Curriculum
 
-A checklist for working through a self-directed curriculum in the browser. Your progress is saved to a JSON file on your own disk, not in the browser.
+A local browser checklist for working through a self-paced curriculum. Progress is saved to a JSON file on disk.
 
-It ships with the **AI engineering curriculum**, which covers how models work, building an agent harness by hand, harness engineering, and evals.
+Ships with the **AI engineering curriculum**: how models work, building an agent harness, harness engineering, and evals.
 
-## Run it
+## Usage
 
-You need Node 23.6 or newer. There's nothing to install.
+Requires Node 23.6+. No dependencies.
 
 ```bash
 npm start
 ```
 
-Then open http://127.0.0.1:4321.
+Open http://127.0.0.1:4321.
 
-## Your progress
+Progress is written to `curricula/ai-engineering.progress.json` (git-ignored), created from the `.example.json` file on first run. Delete it to start over.
 
-Progress is saved to `curricula/ai-engineering.progress.json`. On the first run it's copied from `ai-engineering.progress.example.json`, which is an empty starting point. Git ignores your progress file, so it stays on your machine.
-
-Each change is written to a temporary file that then replaces the real one in a single step, so a crash can't leave a half-written file behind. To start over, delete the progress file.
-
-## Write your own curriculum
-
-A curriculum is a JSON file of chapters, each made of sections, each made of tasks. Use `curricula/ai-engineering.json` as a template, or see the format in [`docs/design.md`](docs/design.md#curriculum-file). Then run:
+## Your own curriculum
 
 ```bash
-node server.ts path/to/your-curriculum.json
+node server.ts path/to/curriculum.json
 ```
 
-Its progress file is created next to it. Keep a private curriculum outside this repository and nothing about it gets committed.
+```jsonc
+{
+  "id": "my-curriculum",
+  "title": "My curriculum",
+  "intro": "Shown behind the (?) beside the title.",     // optional
+  "chapters": [{
+    "id": "basics", "title": "Basics", "summary": "…", "optional": false,
+    "sections": [{
+      "id": "first-steps", "title": "First steps", "summary": "…", "optional": false,
+      "tasks": [{
+        "id": "read", "title": "Read the intro", "minutes": 30,
+        "links": [{ "label": "Intro", "url": "https://…" }],  // optional
+        "read": "…", "skip": "…", "check": "…"                 // optional notes
+      }]
+    }]
+  }]
+}
+```
 
-- **IDs are permanent.** Progress is recorded against each task's chapter, section and task IDs. You can change titles freely, but if you change an ID, the progress recorded under the old one stops showing. The server warns about progress it can no longer match and keeps it.
-- **The server checks the file when it starts.** It lists every problem it finds, such as a duplicate ID, a missing title or a malformed link, and refuses to run until they're fixed.
+- Progress is keyed by `chapter/section/task` IDs. Titles can change; IDs can't without orphaning progress.
+- Optional chapters and sections don't count toward completion.
+- The server validates the file on start and lists every problem.
 
 ## Development
 
 ```bash
-npm install         # dev tools only: typescript and @types/node
-npm test            # node:test, no dependencies
-npm run typecheck   # tsc over the server, tests and the page's JSDoc
+npm install        # typescript and @types/node only
+npm test
+npm run typecheck
 ```
 
-Node runs the TypeScript directly by stripping the types, so there's no build step. Only erasable syntax is allowed. [`docs/design.md`](docs/design.md) records how this is built and which alternatives were rejected.
-
-## After the curriculum
-
-To keep up:
-- the [Anthropic engineering blog](https://www.anthropic.com/engineering)
-- [Simon Willison's blog](https://simonwillison.net/)
-- the Latent Space podcast
-- the AI Engineer conference talks on YouTube
+Node runs the TypeScript directly (type stripping), so there's no build step.
