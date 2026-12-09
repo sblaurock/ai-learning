@@ -1,0 +1,496 @@
+{
+  "version": 1,
+  "chapters": {
+    "evals": {
+      "draw": {
+        "choice": 8,
+        "free": 1
+      },
+      "questions": [
+        {
+          "id": "grade-the-outcome",
+          "type": "choice",
+          "prompt": "Your flight-booking agent ends a trial by saying \"Your flight has been booked.\" Which grader best tells you whether the task actually succeeded?",
+          "options": [
+            "A string match that the final message contains \"booked\" or \"confirmed\"",
+            "A code check that the agent called the book_flight tool at least once",
+            "A query against the environment's database confirming that a matching reservation now exists",
+            "An LLM judge that rates how confident and complete the final message sounds"
+          ],
+          "answer": 2,
+          "explanation": "Anthropic separates the transcript, everything the agent said and did, from the outcome, the final state of the environment. Here the outcome is whether a reservation exists in the database, not the claim in the last message. A string match or a judge of the message only grades what the agent says. A tool-call check is closer, but a call can fail or carry the wrong arguments: the Evals FAQ tests the tool name, arguments, result and resulting state as separate checks, such as confirming the order's status really changed before the agent told the user it was cancelled.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/write-tasks",
+            "evals/evals-faq/read"
+          ]
+        },
+        {
+          "id": "grade-output-not-path",
+          "type": "choice",
+          "prompt": "Your eval for a bug-fix task requires the agent to call read_file, then edit_file, then run_tests, in that order. A new model fixes the bug and the tests pass, but it searched the codebase first, so the eval fails it. What does Anthropic's guidance suggest?",
+          "options": [
+            "Grade what the agent produced, such as the tests passing, rather than the exact sequence of steps it took",
+            "Keep the sequence check: an agent that strays from the expected steps is unpredictable",
+            "Add the search tool to the required sequence so this path passes too",
+            "Replace the tests with an LLM judge that reads the tool calls and decides whether they look reasonable"
+          ],
+          "answer": 0,
+          "explanation": "Anthropic found that checking for a specific sequence of tool calls is too rigid and makes tests brittle, because agents regularly find valid approaches the eval's designers didn't anticipate; it's often better to grade what the agent produced, not the path it took. Adding the search step just hard-codes one more path and stays brittle. Swapping the tests for a judge throws away the most objective grader: the advice is deterministic graders where possible, LLM graders where necessary.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/write-tasks"
+          ]
+        },
+        {
+          "id": "pass-hat-k-for-reliability",
+          "type": "choice",
+          "prompt": "You run each task in a customer-support agent's suite several times. Customers expect it to get things right every time they ask. Which metric fits, and how does it behave as you add trials per task?",
+          "options": [
+            "pass@k, which rises as k grows because there are more chances to succeed",
+            "pass@k, which falls as k grows because more attempts expose more failures",
+            "The pass rate of each task's first trial only, since later trials repeat the same work",
+            "pass^k, which falls as k grows because every one of the k trials has to succeed"
+          ],
+          "answer": 3,
+          "explanation": "pass@k is the chance of at least one success in k trials; it rises with k and suits tools where one success is enough. pass^k is the chance that all k trials succeed; demanding consistency across more trials is a harder bar, so it falls as k grows, and Anthropic singles it out for customer-facing agents where users expect reliable behaviour every time. Looking only at first trials hides exactly the variation you care about: each task has its own success rate, and a task that passed on one run can fail on the next.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/run-repeatedly"
+          ]
+        },
+        {
+          "id": "zero-pass-means-broken-task",
+          "type": "choice",
+          "prompt": "One task in your suite fails every trial, whichever model you try. Its test expects the agent's script at scripts/migrate.py, but the task description only says \"write a migration script\". What does this most likely indicate?",
+          "options": [
+            "A capability gap: keep the task as it is, as a hill for the agent to climb",
+            "A broken task: the grader checks something the description never states, so the agent fails through no fault of its own",
+            "Run-to-run noise that more trials would average out",
+            "That the deterministic test should be replaced with an LLM judge"
+          ],
+          "answer": 1,
+          "explanation": "Anthropic warns that with frontier models a 0% pass rate across many trials is most often a sign of a broken task, not an incapable agent. Auditing Terminal-Bench turned up this exact case: tests assumed a file path the task never specified. Everything the grader checks should be clear from the task description. More trials can't fix a failure that happens every time, and the test isn't the problem; the description is.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/write-tasks"
+          ]
+        },
+        {
+          "id": "reference-solution",
+          "type": "choice",
+          "prompt": "Before adding a task to your suite, you write a reference solution and check that it passes every grader. What does that protect you against?",
+          "options": [
+            "An unsolvable task or a misconfigured grader quietly showing up as agent failures",
+            "The agent finding and copying the reference solution during a trial",
+            "Run-to-run variation, since a known answer makes the agent's results repeatable",
+            "Having to read transcripts, since a passing reference proves the graders accept every valid output"
+          ],
+          "answer": 0,
+          "explanation": "Anthropic recommends a reference solution, a known working output that passes all graders, because it proves the task is solvable and that the graders are configured correctly. It does nothing about the agent's own variation between runs. Nor does it prove a grader accepts every valid solution: one correct answer passing says nothing about a different correct answer, which is why you still read transcripts of failures.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/write-tasks"
+          ]
+        },
+        {
+          "id": "balanced-problem-sets",
+          "type": "choice",
+          "prompt": "You're writing tasks for an agent's new web-search tool. Every task is a question that needs a search, and the agent passes them all. What is the main risk in this suite?",
+          "options": [
+            "The tasks are too easy, so the suite needs harder search questions",
+            "Search results change over time, so the reference answers will go stale",
+            "None: covering the behaviour you want is exactly what the suite is for",
+            "It is one-sided: nothing checks that the agent doesn't search when it shouldn't, so tuning against it can produce an agent that searches for almost everything"
+          ],
+          "answer": 3,
+          "explanation": "\"One-sided evals create one-sided optimization.\" Anthropic's web-search evals for Claude.ai covered both directions: queries that need a search and queries the model should answer from what it knows, so the team could balance undertriggering against overtriggering. Harder search questions would keep the same blind spot. Stale references are a real concern for research agents, but not the main gap in this suite.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/write-tasks"
+          ]
+        },
+        {
+          "id": "isolate-trials",
+          "type": "choice",
+          "prompt": "To save setup time, your eval harness runs every trial in the same working directory. What can go wrong?",
+          "options": [
+            "Nothing that matters, as long as each trial starts a fresh conversation with the model",
+            "Leftover state can make trials fail together for reasons unrelated to the agent, or inflate scores, such as an agent reading earlier trials' git history",
+            "Trials run more slowly, which skews latency figures but not pass rates",
+            "The model's outputs become more variable, so pass@k and pass^k drift further apart"
+          ],
+          "answer": 1,
+          "explanation": "Anthropic starts each trial from a clean environment. Shared state such as leftover files, cached data or resource exhaustion causes correlated failures that reflect infrastructure flakiness rather than the agent, and it can also inflate results: in some internal evals Claude gained an unfair advantage by examining the git history of previous trials. Trials hit by the same environmental factor aren't independent, so the results stop measuring the agent. A fresh conversation isn't enough, because the environment is part of the trial.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/run-repeatedly"
+          ]
+        },
+        {
+          "id": "saturated-suite",
+          "type": "choice",
+          "prompt": "After a month of improvements your agent passes 100% of your suite on every run. What does that score tell you?",
+          "options": [
+            "The agent is finished: further changes can only show up as noise",
+            "The suite is broken and its tasks should be thrown away",
+            "The suite still catches regressions but no longer measures improvement; it needs harder tasks to keep showing progress",
+            "The graders are too lenient and should be switched from code checks to LLM judges"
+          ],
+          "answer": 2,
+          "explanation": "Anthropic: an eval at 100% tracks regressions but gives no signal for improvement. Capability evals should target what the agent struggles with, and once they pass reliably they can graduate into a regression suite that runs continuously. Husain and Shankar make the same point from the other side: if you pass every eval you probably aren't challenging the system enough. Discarding the tasks loses the regression protection, and nothing here suggests the graders are wrong.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/evals-faq/read"
+          ]
+        },
+        {
+          "id": "read-before-reverting",
+          "type": "choice",
+          "prompt": "You change the agent's prompt, and a task that used to pass now fails. Before you revert the change, what should you do first?",
+          "options": [
+            "Read the failing transcripts to see whether the agent made a real mistake or the grader rejected a valid solution",
+            "Revert straight away: the score is the ground truth, and any drop is a regression",
+            "Re-run the task until it passes, which shows the failure was noise",
+            "Loosen the task's grader so the new behaviour passes too"
+          ],
+          "answer": 0,
+          "explanation": "Anthropic doesn't take eval scores at face value until someone reads transcripts: a failing transcript tells you whether the agent made a genuine mistake or your grader rejected a valid solution. Opus 4.5's low first score on CORE-Bench came largely from rigid grading and ambiguous tasks, not the model. Re-running until it passes throws away the failures you need to count. Loosening the grader before you know why the task failed can hide a real regression.",
+          "covers": [
+            "evals/demystifying-evals/read",
+            "evals/eval-suite/read-traces",
+            "evals/eval-suite/change-and-remeasure"
+          ]
+        },
+        {
+          "id": "error-analysis-first",
+          "type": "choice",
+          "prompt": "Your team wants to start evaluating its support agent by switching on an eval library's built-in helpfulness, coherence and hallucination scores. What do Husain and Shankar recommend instead?",
+          "options": [
+            "Use the built-in scores, but on a 1–5 scale so gradual improvement shows",
+            "Write evaluators up front for every failure you can imagine, before building features",
+            "Use the built-in scores as the release gate, and add custom checks once users complain",
+            "Read traces first, note what goes wrong, group the notes into failure categories, and build evaluators for the failures you actually find"
+          ],
+          "answer": 3,
+          "explanation": "Error analysis is the FAQ's most important activity because it decides which evals to write: open-ended notes on traces (open coding), grouped and counted into a failure taxonomy (axial coding). Generic metrics measure abstract qualities that may not matter for your product and create false confidence as quality measures, though they can help you find traces to read. Writing evaluators for imagined failures, eval-driven development, is \"generally no\": write evaluators for errors you discover, not errors you imagine. And the FAQ steers away from 1–5 scales.",
+          "covers": [
+            "evals/evals-faq/read",
+            "evals/eval-suite/read-traces"
+          ]
+        },
+        {
+          "id": "first-upstream-failure",
+          "type": "choice",
+          "prompt": "You're reviewing a long agent trace. The agent misread the user's request early on, then called the wrong tool, then gave a confusing final answer. As you start error analysis, what should your note focus on?",
+          "options": [
+            "The confusing final answer, since that is what the user saw",
+            "The first upstream failure, the misread request, since the later errors probably follow from it",
+            "Every failure, each traced to its root cause in the code before moving to the next trace",
+            "The wrong tool call, since tool errors are the easiest to turn into code checks"
+          ],
+          "answer": 1,
+          "explanation": "The FAQ advises noting the first failure in a trace when you start, because upstream errors cause downstream ones and fixing the first can resolve the rest; with experience you can also tag independent failures. It also says to defer root-cause analysis: record the problem first and work out why once you've prioritised what to fix, which lets you write better notes and look at more data. Choosing a failure because it's easy to automate gets the order backwards: the failures you find decide which evaluators to build.",
+          "covers": [
+            "evals/evals-faq/read",
+            "evals/eval-suite/read-traces"
+          ]
+        },
+        {
+          "id": "binary-over-likert",
+          "type": "choice",
+          "prompt": "A colleague wants your judge to score the agent's summaries 1–5 for accuracy, because pass/fail \"loses information\". What's the strongest argument from the reading against this?",
+          "options": [
+            "Models can't output numbers reliably, so a scale causes parsing errors",
+            "Scales work for people but are too expensive to run through an LLM judge",
+            "The gap between adjacent scores is subjective and inconsistent, raters drift to the middle, and nobody knows what to do with a 3; separate pass/fail checks can track gradual progress instead",
+            "Pass/fail only works once the judge is well aligned, so start with a scale and switch later"
+          ],
+          "answer": 2,
+          "explanation": "Husain and Shankar find that the difference between a 3 and a 4 is subjective and varies between annotators, that scales need larger samples to detect differences, and that annotators settle on middle values to avoid hard decisions. Pass/fail forces a decision and is actionable: you can say why something failed. To track gradual improvement, split the quality into specific binary checks, such as which expected facts are present. The last option reverses their advice: start with binary labels; numeric scales are advanced and usually unnecessary.",
+          "covers": [
+            "evals/evals-faq/read",
+            "evals/eval-suite/llm-judge"
+          ]
+        },
+        {
+          "id": "agreement-misleads",
+          "type": "choice",
+          "prompt": "Your agent's summaries fail about one time in twenty. Your LLM judge agrees with your labels on 95% of examples. Why might it still be useless?",
+          "options": [
+            "A judge that passed everything would also agree 95% of the time while catching no failures; you need its true positive and true negative rates",
+            "Agreement that high usually means the judge has memorised the examples in its prompt",
+            "Judges should be compared with a reference answer, not with your labels",
+            "95% falls short of the fixed level at which a judge may replace human review"
+          ],
+          "answer": 0,
+          "explanation": "Raw agreement misleads when failures are rare: if errors occur in 5% of examples, a judge that always says Pass agrees 95% of the time and detects nothing. Treat your labels as ground truth and report the true positive rate (how many real failures it catches) and the true negative rate (how many good outputs it passes) separately. Memorising prompt examples is a different worry, addressed by a held-out test set. There's no fixed bar: you choose acceptable rates from the cost of missed failures and false alarms.",
+          "covers": [
+            "evals/eval-suite/llm-judge",
+            "evals/evals-faq/read"
+          ]
+        },
+        {
+          "id": "held-out-test-set",
+          "type": "choice",
+          "prompt": "Over ten rounds you've revised your judge prompt, each time checking it against the same 40 labelled examples and fixing the disagreements. It now agrees with you on nearly all of them, and none of them appear in the prompt. What's the remaining problem?",
+          "options": [
+            "None: overfitting only happens when labelled examples are pasted into the prompt",
+            "The judge has converged, so it's time to move it to a cheaper model",
+            "Ten rounds is too few; keep iterating on those examples until agreement is perfect",
+            "The prompt may be tuned to those examples; you need a held-out test set, untouched while you tuned, to estimate how it does on new data"
+          ],
+          "answer": 3,
+          "explanation": "The FAQ: each time dev-set results shape the prompt, those examples influence the judge, and after many rounds it can do well on them and poorly on new examples. That is overfitting, and it happens even if the dev examples never appear in the prompt. Keep a test set aside, freeze the prompt, and run it once. Trying a cheaper model is fine later, but you'd still need to measure it on unseen data. Iterating more on the same examples makes the problem worse.",
+          "covers": [
+            "evals/eval-suite/llm-judge",
+            "evals/evals-faq/read"
+          ]
+        },
+        {
+          "id": "fix-the-judge-not-labels",
+          "type": "choice",
+          "prompt": "Your judge disagrees with your labels on several summaries. What's the right first move?",
+          "options": [
+            "Relabel the disputed examples to match the judge, since a model is more consistent than a person",
+            "Read the disagreements yourself to see whether the judge lacked context or had vague instructions, then revise the prompt",
+            "Run an automated prompt optimiser over the labels straight away, to keep your bias out of the prompt",
+            "Have the judge add a 1–5 confidence score and ignore its low-confidence verdicts"
+          ],
+          "answer": 1,
+          "explanation": "Your labels are what the judge is being aligned to, so improve the prompt, not the labels. The FAQ says the disagreements are the clues, and the usual culprits are missing context or vague instructions. Inspect a few by hand before automated prompt tuning: tune too early and you can miss problems that aren't about the prompt, such as missing context or bad labels. If you can't decide yourself whether an example passes, that means your definition of success needs sharpening, which is different from bending labels to match the judge.",
+          "covers": [
+            "evals/eval-suite/llm-judge",
+            "evals/evals-faq/read"
+          ]
+        },
+        {
+          "id": "one-judge-per-failure",
+          "type": "choice",
+          "prompt": "You're adding LLM judges to your support agent's evals. Which design do Husain and Shankar recommend?",
+          "options": [
+            "One judge that grades overall conversation quality, so every kind of error is caught in one call",
+            "One judge per conversation turn, each given the full trace so it never misses context",
+            "A separate pass/fail judge for each failure mode, such as whether the agent escalated to a human when required, each given only the parts of the trace it needs",
+            "An off-the-shelf helpfulness judge, calibrated once against a public benchmark"
+          ],
+          "answer": 2,
+          "explanation": "The FAQ calls asking one judge to catch many kinds of error the most common mistake; build a separate judge for each failure mode, which is easier to align with human labels and more actionable. Give each judge only the context its failure mode needs: extra context can cause context rot. Anthropic says much the same: grade each dimension with an isolated judge rather than one judge for all. Generic off-the-shelf metrics are what the FAQ warns against.",
+          "covers": [
+            "evals/evals-faq/read",
+            "evals/eval-suite/llm-judge",
+            "evals/demystifying-evals/read"
+          ]
+        },
+        {
+          "id": "when-a-judge-is-needed",
+          "type": "choice",
+          "prompt": "Your coding agent ends each task with a JSON summary of what it changed. Which of these checks is the one that genuinely needs an LLM judge rather than code?",
+          "options": [
+            "The summary accurately and clearly describes the changes the agent made",
+            "The summary parses as JSON and has the required fields",
+            "The edited project's tests pass",
+            "The agent called run_tests before finishing"
+          ],
+          "answer": 0,
+          "explanation": "Use a code check when a deterministic rule identifies the failure: the FAQ's examples are whether JSON parses and whether a tool call used the right arguments, and passing tests are the natural grader for code. Use an LLM judge when the failure needs judgment, as with an output that has no single right answer, like whether a summary faithfully describes the work. Anthropic's order is the same: deterministic graders where possible, LLM graders where necessary. Judges cost more to build and maintain, so they're kept for what code can't check.",
+          "covers": [
+            "evals/evals-faq/read",
+            "evals/eval-suite/llm-judge",
+            "evals/eval-suite/write-tasks"
+          ]
+        },
+        {
+          "id": "measurable-success-criteria",
+          "type": "choice",
+          "prompt": "A stakeholder says your coding agent \"feels worse\" than last month. Which success criterion would let you settle that with a number?",
+          "options": [
+            "The agent should produce high-quality code changes",
+            "The agent should match the top score on a public coding benchmark",
+            "The agent should pass every task, every time",
+            "On a fixed set of real tasks from our codebase, at least a stated share pass their tests, within a stated time and cost per task"
+          ],
+          "answer": 3,
+          "explanation": "Good success criteria are specific, measurable, achievable and relevant. \"High-quality\" is neither specific nor measurable. A public benchmark measures general capability on shared tasks, not your product, so it isn't relevant; the FAQ draws the same line between model benchmarks and product evals. Passing everything every time isn't achievable for a system whose output varies between runs. The last option names the data, the measure and the target, and covers more than one dimension, as most use cases need.",
+          "covers": [
+            "evals/eval-suite/success-criteria",
+            "evals/evals-faq/read"
+          ]
+        },
+        {
+          "id": "multidimensional-criteria",
+          "type": "choice",
+          "prompt": "You move your agent to a larger model and its pass rate rises. Why does the success-criteria guide list latency and price alongside task fidelity?",
+          "options": [
+            "They only matter for chat products, not agents that run in the background",
+            "Most use cases need several criteria at once: a change can raise task fidelity while breaking the response time or budget the product needs",
+            "They stand in for quality: slower, costlier runs usually mean better answers",
+            "They're measured once when choosing a model, then no longer tracked"
+          ],
+          "answer": 1,
+          "explanation": "The guide's common criteria include task fidelity, consistency, tone, privacy, latency and price, and it says most use cases need multidimensional evaluation; its sentiment example sets an accuracy target, a toxicity limit and a response-time target together. Anthropic adds that once you have evals, latency, token usage, cost per task and error rates can be tracked on the same task bank, so every change can be checked against all of them, not just the pass rate.",
+          "covers": [
+            "evals/eval-suite/success-criteria",
+            "evals/eval-suite/change-and-remeasure",
+            "evals/demystifying-evals/read"
+          ]
+        },
+        {
+          "id": "one-change-at-a-time",
+          "type": "choice",
+          "prompt": "You edit the system prompt and rewrite two tool descriptions, then run each of your 15 tasks once. The pass count goes from 10 to 12. What's wrong with concluding the edits helped?",
+          "options": [
+            "Nothing: two more passing tasks is a clear improvement",
+            "Pass counts are too coarse; an LLM judge scoring each run 1–5 would show the real change",
+            "You can't tell which edit did what, and one trial per task can't separate a real change from run-to-run variation",
+            "You should have made more changes at once, so the effect would be big enough to see"
+          ],
+          "answer": 2,
+          "explanation": "Outputs vary between runs, so Anthropic runs several trials per task: a task that passed once may fail the next time, and without repeated trials you can't tell a real change from noise. Bundling three edits means even a real gain can't be credited to any one of them, and one edit may be helping while another hurts, which is why the chapter changes one thing at a time. Bigger bundles make that worse, not better, and swapping tests for a 1–5 judge trades an objective grader for a vaguer one.",
+          "covers": [
+            "evals/eval-suite/change-and-remeasure",
+            "evals/eval-suite/run-repeatedly",
+            "evals/demystifying-evals/read"
+          ]
+        },
+        {
+          "id": "criteria-drift",
+          "type": "choice",
+          "prompt": "Before reviewing any of your agent's outputs, you write a detailed rubric for a good change summary and plan to label every output against it. What does the reading warn about this?",
+          "options": [
+            "Your criteria will change as you see real outputs (criteria drift), and reviewers checking rubric items tend to miss problems outside the rubric, so review examples before fixing a rubric",
+            "Nothing: a rubric written up front is what keeps labels consistent",
+            "The rubric should be written by the LLM judge, not by a person",
+            "Rubrics are only needed for 1–5 scales, not for pass/fail labels"
+          ],
+          "answer": 0,
+          "explanation": "The FAQ answers \"Do I need a rubric before annotating?\" with no: reviewers can become so focused on checking items that they overlook problems outside the rubric, and what you consider good shifts as you read examples. Hamel's judge guide cites Shankar et al.: grading outputs is how people define their criteria, so they can't be fully set before anyone has judged outputs. Write open-ended notes first, then a rubric informed by what you saw, and revisit it with later error analysis.",
+          "covers": [
+            "evals/evals-faq/read",
+            "evals/eval-suite/llm-judge"
+          ]
+        },
+        {
+          "id": "build-and-trust-a-judge",
+          "type": "free",
+          "prompt": "Describe how you'd build an LLM judge for your agent's summary of what it changed, and how you'd decide whether to trust it.",
+          "rubric": [
+            {
+              "point": "Labels a set of real summaries themselves first, pass or fail, each with a critique explaining the verdict",
+              "covers": [
+                "evals/eval-suite/llm-judge"
+              ]
+            },
+            {
+              "point": "Writes a focused pass/fail judge prompt, using labelled examples and their critiques as few-shot examples",
+              "covers": [
+                "evals/eval-suite/llm-judge",
+                "evals/evals-faq/read"
+              ]
+            },
+            {
+              "point": "Keeps a held-out test set out of prompt tuning and runs the frozen judge on it once, because tuning against the same examples can overfit",
+              "covers": [
+                "evals/eval-suite/llm-judge",
+                "evals/evals-faq/read"
+              ]
+            },
+            {
+              "point": "Measures how many real failures the judge catches and how many good summaries it passes (true positive and true negative rates), not raw agreement, which misleads when failures are rare",
+              "covers": [
+                "evals/eval-suite/llm-judge",
+                "evals/evals-faq/read"
+              ]
+            },
+            {
+              "point": "When the judge disagrees with them, reads the disagreements and improves the prompt rather than changing their own labels",
+              "covers": [
+                "evals/eval-suite/llm-judge"
+              ]
+            }
+          ],
+          "modelAnswer": "First I'd label a batch of real summaries myself, pass or fail, writing a critique for each that a new colleague could follow. Then I'd write a judge prompt that asks one pass/fail question about the summary and uses a few labelled examples with their critiques as few-shot examples. I'd split the rest of my labels into a dev set and a test set. On the dev set I'd read every disagreement, fix missing context or vague instructions in the prompt, and re-run, never relabelling to suit the judge. I'd measure the share of real failures it catches and the share of good summaries it passes, because raw agreement looks high when failures are rare. Once I stopped changing the prompt, I'd run it once on the untouched test set; if those rates are good enough for what a missed failure costs, I trust it."
+        },
+        {
+          "id": "why-read-failure-traces",
+          "type": "free",
+          "prompt": "Your eval suite reports a pass rate. Why read the failure traces as well, and what do you do with what you find?",
+          "rubric": [
+            {
+              "point": "A failing transcript shows whether the agent made a real mistake or the task or grader rejected a valid solution, so you know whether to fix the agent or the eval",
+              "covers": [
+                "evals/demystifying-evals/read",
+                "evals/eval-suite/read-traces"
+              ]
+            },
+            {
+              "point": "Reading traces (error analysis) shows the specific ways your application fails, which decides which evals are worth writing, instead of relying on generic metrics",
+              "covers": [
+                "evals/evals-faq/read",
+                "evals/eval-suite/read-traces"
+              ]
+            },
+            {
+              "point": "Notes on each trace are grouped into failure categories and counted, so the most common failures are fixed first",
+              "covers": [
+                "evals/evals-faq/read",
+                "evals/eval-suite/read-traces"
+              ]
+            },
+            {
+              "point": "In a long trace, note the first upstream failure, since later errors often cascade from it",
+              "covers": [
+                "evals/evals-faq/read",
+                "evals/eval-suite/read-traces"
+              ]
+            }
+          ],
+          "modelAnswer": "A pass rate says how often tasks fail, not why. The transcript of a failed trial shows whether the agent really got it wrong or the grader rejected a valid answer or the task was ambiguous, and those need opposite fixes: change the agent, or change the eval. Reading traces is also how you find out what to measure. I'd write a short note on what went wrong in each failing trace, focusing on the first failure because later ones usually follow from it, then group the notes into categories and count them. The biggest categories get fixed first, and the ones that keep coming back get their own checks, which is better than trusting generic scores that may not reflect how my agent actually fails."
+        },
+        {
+          "id": "trust-a-harness-change",
+          "type": "free",
+          "prompt": "You changed your agent's harness and the suite's pass rate went up. What do you need to have done before you can trust that the change helped?",
+          "rubric": [
+            {
+              "point": "Changed only one thing, so the difference can be attributed to it",
+              "covers": [
+                "evals/eval-suite/change-and-remeasure"
+              ]
+            },
+            {
+              "point": "Ran each task several times, because outputs vary between runs and a single run can't separate a real change from noise",
+              "covers": [
+                "evals/eval-suite/run-repeatedly",
+                "evals/demystifying-evals/read"
+              ]
+            },
+            {
+              "point": "Ran each trial from a clean, isolated environment, so shared state didn't make failures correlated or inflate scores",
+              "covers": [
+                "evals/eval-suite/run-repeatedly",
+                "evals/demystifying-evals/read"
+              ]
+            },
+            {
+              "point": "Read transcripts behind the changed results to confirm the score moved because of the agent, not a grading bug or an ambiguous task",
+              "covers": [
+                "evals/eval-suite/read-traces",
+                "evals/demystifying-evals/read"
+              ]
+            },
+            {
+              "point": "Checked that the other success criteria, such as latency, cost and the tasks that used to pass, didn't get worse",
+              "covers": [
+                "evals/eval-suite/success-criteria",
+                "evals/eval-suite/change-and-remeasure",
+                "evals/demystifying-evals/read"
+              ]
+            }
+          ],
+          "modelAnswer": "I'd want the change to be the only thing that differed between the two runs, so the result can be put down to it. Each task should have run several times before and after, since the agent's output varies and one trial per task can swing either way by chance; and every trial should have started from a clean environment, so leftover files or shared resources didn't make failures move together or leak answers between trials. Then I'd read the transcripts of the tasks whose results changed, to check the agent really behaved differently and a grader quirk or ambiguous task isn't behind it. Finally I'd check the other criteria I care about, such as time and cost per task and the tasks that passed before, because a higher pass rate that breaks the budget or another task isn't an improvement."
+        }
+      ]
+    }
+  }
+}
