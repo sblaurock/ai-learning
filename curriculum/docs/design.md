@@ -213,8 +213,9 @@ authentication, so it must not be reachable from the local network.
   for what's done, thin rules) with Source Sans 3 throughout, bundled with the
   app so it looks the same everywhere and makes no third-party requests. One
   light theme: the page is used at a desk, and a second theme would double
-  every colour decision. Spacing comes from one scale, and every line of text
-  in a card starts at the same indent after the status column. Below roughly
+  every colour decision. Spacing comes from one scale, and a card's text starts
+  at one indent after the status column. A multi-task section's tasks step in
+  one level, their marks under the section title, so they read as its parts. Below roughly
   tablet width the sidebar stacks above the chapter.
 - **Text is escaped when rendered.** Curriculum text is inserted as text, not
   HTML, so a stray `<` in someone's curriculum can't break the page. Links open

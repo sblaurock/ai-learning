@@ -33,8 +33,9 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
 
-  /* A card's columns: inner padding, then the status mark, then text. Every
-     line of text in a card starts at --indent, whatever kind of row it's in. */
+  /* A card's columns: inner padding, then the status mark, then text at
+     --indent. The tasks of a multi-task section step in one level, so their
+     marks sit under the section's title and read as part of it. */
   --pad: 1.25rem;
   --mark: 1.125rem;
   --chevron: 1rem;
@@ -191,17 +192,22 @@ button { font: inherit; color: inherit; }
 .summary { max-width: 68ch; color: var(--muted); }
 .summary.indented { padding: 0 var(--pad) var(--space-3) var(--indent); max-width: calc(68ch + var(--indent)); }
 
-.tasks { list-style: none; margin: 0; padding: 0; }
+.tasks {
+  --lead: var(--indent); --text-start: calc(var(--lead) + var(--mark) + var(--gutter));
+  list-style: none; margin: 0; padding: 0; }
 /* Hairlines between tasks start where the text does, so the status marks read
    as one column. */
 .tasks > li + li::before {
-  content: ""; display: block; height: 1px; margin: 0 var(--pad) 0 var(--indent); background: var(--rule);
+  content: ""; display: block; height: 1px; margin: 0 var(--pad) 0 var(--text-start); background: var(--rule);
 }
 
+/* --lead is where a task's mark sits: the card's padding for a one-task card,
+   one level in for a task inside a section. Its text follows the mark. */
+.task { --text-start: calc(var(--lead, var(--pad)) + var(--mark) + var(--gutter)); }
 .task.open { background: var(--open); }
 .task-row {
   display: flex; align-items: center; gap: var(--gutter); width: 100%;
-  padding: var(--space-3) var(--pad); border: 0; background: none;
+  padding: var(--space-3) var(--pad) var(--space-3) var(--lead, var(--pad)); border: 0; background: none;
   text-align: left; line-height: 1.35; cursor: pointer;
 }
 .task-row:hover { background: var(--highlight); }
@@ -213,7 +219,7 @@ h3 > .task-row { padding-bottom: var(--space-2); }
 .task.done .task-title,
 .section.done .section-header h3 { color: var(--muted); }
 
-.panel { display: grid; gap: var(--space-3); padding: 0 var(--pad) var(--space-4) var(--indent); }
+.panel { display: grid; gap: var(--space-3); padding: 0 var(--pad) var(--space-4) var(--text-start); }
 .panel > * { max-width: 68ch; }
 .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; margin: 0; padding: 0; }
 .links a { font-weight: 600; text-decoration: none; }
