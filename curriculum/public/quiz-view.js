@@ -33,6 +33,7 @@ const percent = (/** @type {number} */ score) => `${Math.round(score * 100)}%`;
 export function quizCard(chapter, quiz, history, isNext) {
   const latest = history.at(-1);
   const passed = history.some(attempt => attempt.passed);
+  const size = quiz.draw.choice + quiz.draw.free;
   const result = latest
     ? `Last attempt ${formatDate(latest.at)}: ${percent(latest.score)}, ${latest.passed ? 'passed' : 'not passed'}.`
     : `${percent(PASS_MARK)} passes. Retake it as often as you like.`;
@@ -40,7 +41,7 @@ export function quizCard(chapter, quiz, history, isNext) {
     h('header', { class: 'section-header' },
       statusMark(passed ? 1 : 0, 1, isNext),
       h('h3', {}, srOnly(passed ? 'Done: ' : isNext ? 'Next: ' : ''), 'Chapter quiz'),
-      h('span', { class: 'time' }, `${quiz.draw.choice + quiz.draw.free} questions`)),
+      h('span', { class: 'time' }, `${size} ${size === 1 ? 'question' : 'questions'}`)),
     h('div', { class: 'quiz-card-body' },
       h('p', { class: 'summary' }, result),
       h('a', { class: 'button', href: `#${chapter.id}/quiz`, 'data-new-attempt': '', 'data-focus-key': 'take-quiz' },

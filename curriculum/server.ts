@@ -37,7 +37,7 @@ try {
     console.warn(`${store.file} has quiz attempts that couldn't be read. They are ignored and will be removed on the next save:\n${store.dropped.map(p => `  - ${p}`).join('\n')}`);
   }
   const quizzes = await loadQuizFile(file, curriculum);
-  const staleQuizzes = Object.keys(store.read().quizzes).filter(id => !quizzes?.chapters[id]);
+  const staleQuizzes = Object.keys(store.read().quizzes).filter(id => !quizzes || !Object.hasOwn(quizzes.chapters, id));
   if (staleQuizzes.length > 0) {
     console.warn(`${store.file} has quiz attempts for chapters that no longer have a quiz. They are kept but not shown:\n${staleQuizzes.map(id => `  - ${id}`).join('\n')}`);
   }

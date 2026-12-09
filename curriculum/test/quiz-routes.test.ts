@@ -123,6 +123,11 @@ test('an attempt for a chapter without a quiz is a 404', async () => {
   assert.equal((await submit(answers, 'two')).status, 404);
 });
 
+test('a chapter id that names an Object.prototype property is a 404, not a crash', async () => {
+  const { submit } = await start(fakeGrade);
+  assert.equal((await submit(answers, 'constructor')).status, 404);
+});
+
 test('an attempt that is not JSON is a 415', async () => {
   const { base } = await start(fakeGrade);
   const res = await fetch(`${base}/api/quizzes/one/attempts`, { method: 'POST', body: 'questions=c1' });

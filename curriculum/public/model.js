@@ -219,7 +219,8 @@ export function scoreAttempt(questions, choiceCorrect, freeMet) {
   const missed = {};
   let total = 0;
   for (const id of questions) {
-    if (id in choiceCorrect) {
+    // hasOwn, not in: an id like "constructor" is inherited by every object.
+    if (Object.hasOwn(choiceCorrect, id)) {
       if (choiceCorrect[id]) total += 1;
       else missed[id] = true;
       continue;

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages';
-import { buildGradeRequest, GRADER_MODEL, GradeError, parseGrade } from '../lib/grader.ts';
+import { buildGradeRequest, createGrader, GRADER_MODEL, GradeError, parseGrade } from '../lib/grader.ts';
 import type { FreeQuestion } from '../public/model.js';
 import { sampleQuiz } from './fixtures.ts';
 
@@ -32,4 +33,14 @@ test('parseGrade refuses a reply with the wrong number of points', () => {
 test('parseGrade refuses a reply that did not finish', () => {
   assert.throws(() => parseGrade(reply('{"points": [', 'max_tokens'), 2), GradeError);
   assert.throws(() => parseGrade(reply('', 'refusal'), 2), GradeError);
+});
+
+test('the grader gives each request its own timeout, so a hung call fails the attempt instead of hanging it', async () => {
+  const seen: unknown[] = [];
+  const client = { beta: { messages: { create: async (_params: unknown, options?: unknown) => {
+    seen.push(options);
+    return reply(JSON.stringify({ points: [{ met: true, feedback: 'a' }, { met: true, feedback: 'b' }] }));
+  } } } } as unknown as Anthropic;
+  await createGrader(client)(f1, 'my answer');
+  assert.deepEqual(seen, [{ timeout: 60_000 }]);
 });

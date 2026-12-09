@@ -81,6 +81,8 @@ export function parseGrade(message: BetaMessage, points: number): Grade {
 }
 
 export function createGrader(client: Anthropic): Grader {
+  // The student watches "Grading…" until every answer is back, and the SDK's
+  // default timeout is sized for long generations, not a short grade.
   return async (question, answer) =>
-    parseGrade(await client.beta.messages.create(buildGradeRequest(question, answer)), question.rubric.length);
+    parseGrade(await client.beta.messages.create(buildGradeRequest(question, answer), { timeout: 60_000 }), question.rubric.length);
 }

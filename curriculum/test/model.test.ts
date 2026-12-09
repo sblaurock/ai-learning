@@ -124,6 +124,12 @@ test('scoreAttempt averages the questions, giving partial credit for rubric poin
   });
 });
 
+test('scoreAttempt treats a question id that names an Object.prototype property as a written question', () => {
+  assert.deepEqual(scoreAttempt(['constructor'], {}, { constructor: [false] }), {
+    score: 0, passed: false, missed: { constructor: [0] },
+  });
+});
+
 test('scoreAttempt passes at the pass mark', () => {
   assert.equal(PASS_MARK, 0.8);
   const result = scoreAttempt(['a', 'b', 'c', 'd', 'e'], { a: true, b: true, c: true, d: true, e: false }, {});

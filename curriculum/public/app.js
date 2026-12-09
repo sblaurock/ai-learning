@@ -346,9 +346,13 @@ async function submitQuiz() {
       data.progress = body.progress;
       session.phase = 'results';
     } else {
+      // Never suggest a reload: it would throw away written answers that may
+      // have taken the student a long time.
       session.error = res.status === 502
         ? "Claude couldn't grade your written answers just now. Your answers are still here; try again."
-        : "Couldn't save the attempt. The quiz may have changed; reload the page.";
+        : res.status === 413
+          ? 'Your written answers are too long to save. Shorten the longest ones and try again.'
+          : "Couldn't save the attempt; the quiz may have changed on the server. Your answers are still here, so copy any you want to keep.";
     }
   } catch {
     session.error = "Couldn't reach the server. Is it still running? Your answers are still here.";

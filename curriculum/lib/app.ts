@@ -100,7 +100,8 @@ export function createApp({ curriculum, store, publicDir, quizzes = null, grade 
   }
 
   async function addAttempt(req: IncomingMessage, res: ServerResponse, chapterId: string) {
-    const quiz = quizzes?.chapters[chapterId];
+    // hasOwn: the id comes from the URL, and "constructor" would find Object's.
+    const quiz = quizzes && Object.hasOwn(quizzes.chapters, chapterId) ? quizzes.chapters[chapterId] : undefined;
     if (!quiz) return sendJson(res, 404, { error: `no quiz for chapter "${chapterId}"` });
     const body = await jsonBody(req, res, MAX_ATTEMPT_BYTES);
     if (!body) return;
