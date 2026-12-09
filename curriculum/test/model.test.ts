@@ -64,8 +64,8 @@ test('formatMinutes uses minutes under an hour and hours with minutes above', ()
 
 const quiz = sampleQuiz().chapters.one;
 const attempt = (over: Partial<Attempt> = {}): Attempt => ({
-  at: '2026-12-09T10:00:00.000Z', score: 0, passed: false, graded: 'claude',
-  questions: [], missed: {}, feedback: {}, answers: {}, ...over,
+  at: '2026-12-09T10:00:00.000Z', score: 0, passed: false,
+  questions: [], missed: {}, answers: {}, ...over,
 });
 const byId = (q: ChapterQuiz, id: string) => q.questions.find(question => question.id === id)!;
 

@@ -7,16 +7,12 @@
     "node": ">=23.6"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.ts curricula/ai-engineering.json",
-    "author-quiz": "node --env-file-if-exists=.env scripts/author-quiz.ts curricula/ai-engineering.json",
+    "start": "node server.ts curricula/ai-engineering.json",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.19.0"
   }
 }

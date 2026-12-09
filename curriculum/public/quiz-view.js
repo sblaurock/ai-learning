@@ -84,9 +84,9 @@ export function answeredCount(session, quiz) {
  * question shows the right answer and why, so the quiz teaches as well as
  * checks.
  * @param {Chapter} chapter @param {string} marker @param {ChapterQuiz} quiz @param {QuizSession} session
- * @param {'claude' | 'self'} grading @param {(path: string) => string} taskTitle
+ * @param {(path: string) => string} taskTitle
  */
-export function quizView(chapter, marker, quiz, session, grading, taskTitle) {
+export function quizView(chapter, marker, quiz, session, taskTitle) {
   const questions = session.questions.map(id => questionById(quiz, id)).filter(q => q !== undefined);
   return h('main', { class: 'chapter quiz' },
     h('header', { class: 'chapter-header' },
@@ -97,7 +97,7 @@ export function quizView(chapter, marker, quiz, session, grading, taskTitle) {
     session.phase === 'self-grading' && h('p', { class: 'lede' }, 'Check each written answer against its points, then save the result.'),
     h('ol', { class: 'questions' }, ...questions.map((q, i) => h('li', { class: 'question' }, questionView(q, i + 1, session)))),
     session.error && h('div', { class: 'banner', role: 'alert' }, h('p', {}, session.error)),
-    footer(quiz, session, grading));
+    footer(quiz, session));
 }
 
 /** @param {Question} q @param {number} n @param {QuizSession} session */
@@ -135,7 +135,6 @@ function questionView(q, n, session) {
         session.free[q.id] ?? ''));
   }
   const missed = session.attempt?.missed[q.id];
-  const feedback = session.attempt?.feedback[q.id] ?? [];
   const selfGrading = session.phase === 'self-grading';
   return h('div', { class: 'free' }, prompt,
     h('p', { class: 'eyebrow' }, 'Your answer'),
@@ -151,12 +150,12 @@ function questionView(q, n, session) {
       : h('li', {},
         h('span', { class: Array.isArray(missed) && missed.includes(i) ? 'verdict missed' : 'verdict met' },
           Array.isArray(missed) && missed.includes(i) ? 'Missed' : 'Met'),
-        h('div', {}, h('p', {}, point.point), feedback[i] && h('p', { class: 'feedback' }, feedback[i]))))),
+        h('p', {}, point.point)))),
     note('Model answer', q.modelAnswer));
 }
 
-/** @param {ChapterQuiz} quiz @param {QuizSession} session @param {'claude' | 'self'} grading */
-function footer(quiz, session, grading) {
+/** @param {ChapterQuiz} quiz @param {QuizSession} session */
+function footer(quiz, session) {
   if (session.phase === 'results') {
     return h('div', { class: 'quiz-footer' },
       h('button', { type: 'button', class: 'button', 'data-retake': '', 'data-focus-key': 'retake' }, 'Retake the quiz'));
@@ -169,11 +168,9 @@ function footer(quiz, session, grading) {
   const total = session.questions.length, answered = answeredCount(session, quiz);
   return h('div', { class: 'quiz-footer' },
     h('button', { type: 'button', class: 'button', 'data-submit': '', disabled: session.saving || answered < total, 'data-focus-key': 'submit' },
-      session.saving ? 'Grading…' : session.error ? 'Try again' : 'Submit'),
+      'Submit'),
     h('p', { class: 'answered', id: 'quiz-answered', 'aria-live': 'polite' }, `${answered} of ${total} answered`),
-    h('p', { class: 'hint' }, grading === 'claude'
-      ? 'Written answers are graded by Claude, which takes a few seconds.'
-      : "Written answers are self-graded: after you submit, you'll check them against a list of points."));
+    h('p', { class: 'hint' }, "Written answers are self-graded: after you submit, you'll check them against a list of points."));
 }
 
 /** @param {Chapter} chapter @param {ChapterQuiz} quiz @param {Attempt} attempt @param {(path: string) => string} taskTitle */

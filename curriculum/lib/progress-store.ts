@@ -151,10 +151,8 @@ const isStringArray = (value: unknown): value is string[] => Array.isArray(value
 function isAttempt(value: unknown): value is Attempt {
   if (!isRecord(value)) return false;
   return typeof value.at === 'string' && typeof value.score === 'number' && typeof value.passed === 'boolean'
-    && (value.graded === 'claude' || value.graded === 'self')
     && isStringArray(value.questions)
     && isRecord(value.missed) && Object.values(value.missed).every(m => m === true || (Array.isArray(m) && m.every(Number.isInteger)))
-    && isRecord(value.feedback) && Object.values(value.feedback).every(isStringArray)
     && isRecord(value.answers) && Object.values(value.answers).every(a => typeof a === 'string');
 }
 

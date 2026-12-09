@@ -290,7 +290,6 @@ label.option:hover { background: var(--highlight); }
 .verdict { flex: none; width: 4rem; font-size: .875rem; font-weight: 600; }
 .verdict.met { color: var(--done); }
 .verdict.missed { color: var(--accent); }
-.feedback { color: var(--muted); font-size: .9375rem; }
 .quiz-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-5); }
 .quiz-footer .hint { flex-basis: 100%; color: var(--muted); font-size: .875rem; }
 .answered { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }

@@ -131,8 +131,8 @@ test('read() returns a copy, not the live state', async () => {
 });
 
 const attempt = {
-  at: '2026-12-09T10:00:00.000Z', score: 0.9, passed: true, graded: 'claude' as const,
-  questions: ['c1'], missed: {}, feedback: {}, answers: {},
+  at: '2026-12-09T10:00:00.000Z', score: 0.9, passed: true,
+  questions: ['c1'], missed: {}, answers: {},
 };
 
 test('a progress file without quizzes starts with none', async () => {
@@ -158,6 +158,16 @@ test('a malformed attempt is dropped and reported, and the rest still load', asy
   const store = await openProgressStore(curriculum, known, clock);
   assert.deepEqual(store.read().quizzes.one?.attempts, [attempt]);
   assert.deepEqual(store.dropped, ['quizzes.one.attempts[1]']);
+});
+
+test('an attempt that carries fields this version no longer writes still loads', async () => {
+  const old = { ...attempt, graded: 'claude', feedback: { f1: ['fine'] } };
+  const { curriculum } = await setup({
+    'sample.progress.json': { version: 1, tasks: {}, quizzes: { one: { attempts: [old] } } },
+  });
+  const store = await openProgressStore(curriculum, known, clock);
+  assert.deepEqual(store.read().quizzes.one?.attempts, [old]);
+  assert.deepEqual(store.dropped, []);
 });
 
 test('addAttempt appends an attempt and saves it', async () => {

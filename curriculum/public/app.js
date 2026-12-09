@@ -19,7 +19,7 @@ import { answeredCount, newSession, quizCard, quizView } from './quiz-view.js';
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
 
-/** @type {{ curriculum: Curriculum, progress: Progress, quizzes: { grading: 'claude' | 'self', chapters: Record<string, ChapterQuiz> } }} */
+/** @type {{ curriculum: Curriculum, progress: Progress, quizzes: { chapters: Record<string, ChapterQuiz> } }} */
 let data;
 
 // Tasks the reader has opened or closed by hand. Tracking "closed" separately
@@ -299,7 +299,7 @@ function render(focusKey) {
   const chapter = currentChapter();
   const quiz = quizFor(chapter);
   const main = ui.view === 'quiz' && quiz && ui.quiz
-    ? quizView(chapter, chapterMarker(chapter), quiz, ui.quiz, data.quizzes.grading, taskTitle)
+    ? quizView(chapter, chapterMarker(chapter), quiz, ui.quiz, taskTitle)
     : chapterView(chapter);
   app.replaceChildren(errorBanner() ?? '', masthead(), h('div', { class: 'layout' }, sidebar(), main));
   if (aboutWasOpen) showAbout();
@@ -313,14 +313,13 @@ function render(focusKey) {
 }
 
 /**
- * Submits the attempt. In self-grading mode the first submit shows the
- * answers with a checklist, and the second saves. Nothing is saved unless the
- * whole attempt is graded, so on any failure the answers stay put for a retry.
+ * Submits the attempt. The first submit shows the answers with a checklist,
+ * and the second saves. On any failure the answers stay put for a retry.
  */
 async function submitQuiz() {
   const session = ui.quiz;
   if (!session || session.saving) return;
-  if (data.quizzes.grading === 'self' && session.phase === 'answering') {
+  if (session.phase === 'answering') {
     session.phase = 'self-grading';
     session.error = '';
     render();
@@ -329,7 +328,7 @@ async function submitQuiz() {
   }
   session.saving = true;
   session.error = '';
-  const focusKey = session.phase === 'self-grading' ? 'save-self' : 'submit';
+  const focusKey = 'save-self';
   render(focusKey);
   try {
     const res = await fetch(`/api/quizzes/${session.chapterId}/attempts`, {
@@ -337,7 +336,7 @@ async function submitQuiz() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         questions: session.questions, choices: session.choices, free: session.free,
-        ...(data.quizzes.grading === 'self' ? { self: session.self } : {}),
+        self: session.self,
       }),
     });
     if (res.ok) {
@@ -348,11 +347,9 @@ async function submitQuiz() {
     } else {
       // Never suggest a reload: it would throw away written answers that may
       // have taken the student a long time.
-      session.error = res.status === 502
-        ? "Claude couldn't grade your written answers just now. Your answers are still here; try again."
-        : res.status === 413
-          ? 'Your written answers are too long to save. Shorten the longest ones and try again.'
-          : "Couldn't save the attempt; the quiz may have changed on the server. Your answers are still here, so copy any you want to keep.";
+      session.error = res.status === 413
+        ? 'Your written answers are too long to save. Shorten the longest ones and try again.'
+        : "Couldn't save the attempt; the quiz may have changed on the server. Your answers are still here, so copy any you want to keep.";
     }
   } catch {
     session.error = "Couldn't reach the server. Is it still running? Your answers are still here.";

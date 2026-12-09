@@ -16,7 +16,7 @@
  * @typedef {{ choice: number, free: number }} Draw
  * @typedef {{ draw: Draw, questions: Question[] }} ChapterQuiz
  * @typedef {{ version: 1, chapters: Record<string, ChapterQuiz> }} QuizFile
- * @typedef {{ at: string, score: number, passed: boolean, graded: 'claude' | 'self', questions: string[], missed: Record<string, true | number[]>, feedback: Record<string, string[]>, answers: Record<string, string> }} Attempt
+ * @typedef {{ at: string, score: number, passed: boolean, questions: string[], missed: Record<string, true | number[]>, answers: Record<string, string> }} Attempt
  * @typedef {{ attempts: Attempt[] }} QuizProgress
  * @typedef {{ version: 1, tasks: Record<string, TaskProgress>, quizzes: Record<string, QuizProgress> }} Progress
  * @typedef {{ sectionsDone: number, sectionsTotal: number, tasksDone: number, tasksTotal: number, minutes: number, hasQuiz: boolean, quizPassed: boolean, stepsDone: number, stepsTotal: number, done: boolean }} ChapterStats

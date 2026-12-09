@@ -6,7 +6,6 @@ import {
   gradeChoices, scoreAttempt,
   type Attempt, type ChapterQuiz, type Curriculum, type FreeQuestion, type QuizFile,
 } from '../public/model.js';
-import type { Grade, Grader } from './grader.ts';
 import { UnknownTaskError, type ProgressStore } from './progress-store.ts';
 
 export type AppOptions = {
@@ -14,8 +13,6 @@ export type AppOptions = {
   store: ProgressStore;
   publicDir: string;
   quizzes?: QuizFile | null;
-  // Grades written answers. Without one, students grade their own.
-  grade?: Grader | null;
   now?: () => Date;
   log?: (message: string) => void;
 };
@@ -35,9 +32,8 @@ const MAX_TASK_BYTES = 10_000;
 const MAX_ATTEMPT_BYTES = 64_000;
 const ATTEMPT_ROUTE = /^\/api\/quizzes\/([a-z0-9-]+)\/attempts$/;
 
-export function createApp({ curriculum, store, publicDir, quizzes = null, grade = null, now = () => new Date(), log = console.error }: AppOptions): Server {
+export function createApp({ curriculum, store, publicDir, quizzes = null, now = () => new Date(), log = console.error }: AppOptions): Server {
   const root = resolve(publicDir);
-  const grading = grade ? 'claude' : 'self';
 
   const server = createServer(async (req, res) => {
     try {
@@ -64,7 +60,7 @@ export function createApp({ curriculum, store, publicDir, quizzes = null, grade 
     if (pathname === '/api/curriculum' && req.method === 'GET') return sendJson(res, 200, curriculum);
     if (pathname === '/api/progress' && req.method === 'GET') return sendJson(res, 200, store.read());
     if (pathname === '/api/progress/task' && req.method === 'POST') return setTask(req, res);
-    if (pathname === '/api/quizzes' && req.method === 'GET') return sendJson(res, 200, { grading, chapters: quizzes?.chapters ?? {} });
+    if (pathname === '/api/quizzes' && req.method === 'GET') return sendJson(res, 200, { chapters: quizzes?.chapters ?? {} });
     const attemptRoute = ATTEMPT_ROUTE.exec(pathname);
     if (attemptRoute && req.method === 'POST') return addAttempt(req, res, attemptRoute[1]);
     return sendJson(res, 404, { error: 'not found' });
@@ -105,33 +101,19 @@ export function createApp({ curriculum, store, publicDir, quizzes = null, grade 
     if (!quiz) return sendJson(res, 404, { error: `no quiz for chapter "${chapterId}"` });
     const body = await jsonBody(req, res, MAX_ATTEMPT_BYTES);
     if (!body) return;
-    const problem = attemptProblem(body.value, quiz, grading);
+    const problem = attemptProblem(body.value, quiz);
     if (problem) return sendJson(res, 400, { error: problem });
     const { questions, choices, free, self } = body.value as AttemptRequest;
 
     const freeQuestions = questions
       .map(id => quiz.questions.find(q => q.id === id))
       .filter((q): q is FreeQuestion => q?.type === 'free');
-    let grades: Grade[];
-    try {
-      grades = grade
-        ? await Promise.all(freeQuestions.map(async q => {
-          const result = await grade(q, free[q.id]);
-          if (result.met.length !== q.rubric.length) throw new Error(`grader marked ${result.met.length} of ${q.rubric.length} points`);
-          return result;
-        }))
-        : freeQuestions.map(q => ({ met: self?.[q.id] ?? [], feedback: [] }));
-    } catch (err) {
-      // Nothing is saved, so the page can keep the answers and offer a retry.
-      log(`grading failed: ${err instanceof Error ? err.message : String(err)}`);
-      return sendJson(res, 502, { error: 'grading failed; nothing was saved' });
-    }
 
-    const freeMet = Object.fromEntries(freeQuestions.map((q, i) => [q.id, grades[i].met]));
+    // attemptProblem has checked a mark for every rubric point of every free question.
+    const freeMet = Object.fromEntries(freeQuestions.map(q => [q.id, self[q.id]]));
     const { score, passed, missed } = scoreAttempt(questions, gradeChoices(quiz, choices), freeMet);
     const attempt: Attempt = {
-      at: now().toISOString(), score, passed, graded: grading, questions, missed,
-      feedback: grade ? Object.fromEntries(freeQuestions.map((q, i) => [q.id, grades[i].feedback])) : {},
+      at: now().toISOString(), score, passed, questions, missed,
       answers: Object.fromEntries(freeQuestions.map(q => [q.id, free[q.id]])),
     };
     const progress = await store.addAttempt(chapterId, attempt);
@@ -190,12 +172,12 @@ type AttemptRequest = {
   questions: string[];
   choices: Record<string, number>;
   free: Record<string, string>;
-  self?: Record<string, boolean[]>;
+  self: Record<string, boolean[]>;
 };
 
 // Every drawn question needs an answer of its own kind, so the score is
 // always out of the questions the student actually saw.
-function attemptProblem(value: unknown, quiz: ChapterQuiz, grading: 'claude' | 'self'): string | null {
+function attemptProblem(value: unknown, quiz: ChapterQuiz): string | null {
   const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
   if (!isObj(value)) return 'expected an object';
   const { questions, choices, free, self } = value;
@@ -204,7 +186,7 @@ function attemptProblem(value: unknown, quiz: ChapterQuiz, grading: 'claude' | '
   }
   if (new Set(questions).size !== questions.length) return 'questions must not repeat';
   if (!isObj(choices) || !isObj(free)) return 'choices and free must be objects';
-  if (grading === 'self' && !isObj(self)) return 'self must hold a mark for each rubric point';
+  if (!isObj(self)) return 'self must hold a mark for each rubric point';
   for (const id of questions) {
     const question = quiz.questions.find(q => q.id === id);
     if (!question) return `unknown question "${id}"`;
@@ -217,11 +199,9 @@ function attemptProblem(value: unknown, quiz: ChapterQuiz, grading: 'claude' | '
     }
     const text = free[id];
     if (typeof text !== 'string' || text.trim() === '') return `question "${id}" needs a written answer`;
-    if (grading === 'self') {
-      const marks = (self as Record<string, unknown>)[id];
-      if (!Array.isArray(marks) || marks.length !== question.rubric.length || !marks.every(m => typeof m === 'boolean')) {
-        return `question "${id}" needs a true or false mark for each rubric point`;
-      }
+    const marks = self[id];
+    if (!Array.isArray(marks) || marks.length !== question.rubric.length || !marks.every(m => typeof m === 'boolean')) {
+      return `question "${id}" needs a true or false mark for each rubric point`;
     }
   }
   return null;
