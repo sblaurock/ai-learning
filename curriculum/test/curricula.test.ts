@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadCurriculum } from '../lib/curriculum.ts';
+import { loadQuizFile } from '../lib/quiz.ts';
 
 const dir = join(import.meta.dirname, '..', 'curricula');
 const names = await readdir(dir);
-const curricula = names.filter(name => name.endsWith('.json') && !name.includes('.progress.'));
+const curricula = names.filter(name => name.endsWith('.json') && !name.includes('.progress.') && !name.includes('.quiz.'));
 const examples = names.filter(name => name.endsWith('.progress.example.json'));
 
 test('there is at least one curriculum', () => {
@@ -16,6 +17,11 @@ test('there is at least one curriculum', () => {
 for (const name of curricula) {
   test(`${name} is a valid curriculum`, async () => {
     await loadCurriculum(join(dir, name));
+  });
+
+  test(`${name}'s quiz file, if it has one, is valid`, async () => {
+    const file = join(dir, name);
+    await loadQuizFile(file, await loadCurriculum(file));
   });
 
   test(`${name} has an example progress file`, () => {
