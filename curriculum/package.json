@@ -1,0 +1,18 @@
+{
+  "name": "curriculum",
+  "private": true,
+  "type": "module",
+  "description": "A local browser checklist for working through a curriculum, with progress saved to disk",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "start": "node server.ts curricula/ai-engineering.json",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
