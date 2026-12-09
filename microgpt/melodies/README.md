@@ -10,7 +10,7 @@ reads and writes melodies as text in [ABC notation](https://abcnotation.com/), a
 |---|---|
 | `microgpt-melodies.py` | The model and training script, copied from `../microgpt-random-seed.py` with `block_size = 48` for melody-length lines. |
 | `melodies.txt` | Training data: one 4-bar phrase of a D-major reel per line. |
-| `../play_melody.py` | Plays one line of melody. It sits one folder up; move it here with `mv ../play_melody.py .` if you prefer, and drop the `../` from the commands below. |
+| `play_melody.py` | Plays a line of melody so you can hear it. |
 
 ## Setup: point the script at the melody data
 
@@ -37,12 +37,12 @@ same every run (seed 42) but the melodies differ each time.
 ## Listen
 
 ```
-python3 ../play_melody.py "effedBAB|ddedB2A2|effedBAB|dBABd2d2"
-python3 ../play_melody.py "sample  3: d2efafef|afefedBA|..."   # model output pasted as printed
-python3 ../play_melody.py -f melodies.txt -n 5                  # line 5 of a file
-python3 ../play_melody.py -f melodies.txt --random              # compare against real tunes
-python3 ../play_melody.py "..." --bpm 140                       # reels are played fast; default is 100
-python3 ../play_melody.py "..." --out tune.wav                  # save instead of playing
+python3 play_melody.py "effedBAB|ddedB2A2|effedBAB|dBABd2d2"
+python3 play_melody.py "sample  3: d2efafef|afefedBA|..."   # model output pasted as printed
+python3 play_melody.py -f melodies.txt -n 5                  # line 5 of a file
+python3 play_melody.py -f melodies.txt --random              # compare against real tunes
+python3 play_melody.py "..." --bpm 140                       # reels are played fast; default is 100
+python3 play_melody.py "..." --out tune.wav                  # save instead of playing
 ```
 
 It plays through macOS's `afplay`; elsewhere use `--out` and open the WAV. It
