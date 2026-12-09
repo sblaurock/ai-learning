@@ -1,0 +1,56 @@
+# Curriculum
+
+A local browser checklist for working through a self-paced curriculum. Progress is saved to a JSON file on disk.
+
+Ships with the **AI engineering curriculum**: how models work, building an agent harness, harness engineering, and evals.
+
+## Usage
+
+Requires Node 23.6+. No dependencies.
+
+```bash
+npm start
+```
+
+Open http://127.0.0.1:4321.
+
+Progress is written to `curricula/ai-engineering.progress.json` (git-ignored), created from the `.example.json` file on first run. Delete it to start over.
+
+## Your own curriculum
+
+```bash
+node server.ts path/to/curriculum.json
+```
+
+```jsonc
+{
+  "id": "my-curriculum",
+  "title": "My curriculum",
+  "intro": "Shown behind the (?) beside the title.",     // optional
+  "chapters": [{
+    "id": "basics", "title": "Basics", "summary": "…", "optional": false,
+    "sections": [{
+      "id": "first-steps", "title": "First steps", "summary": "…", "optional": false,
+      "tasks": [{
+        "id": "read", "title": "Read the intro", "minutes": 30,
+        "links": [{ "label": "Intro", "url": "https://…" }],  // optional
+        "read": "…", "skip": "…", "check": "…"                 // optional notes
+      }]
+    }]
+  }]
+}
+```
+
+- Progress is keyed by `chapter/section/task` IDs. Titles can change; IDs can't without orphaning progress.
+- Optional chapters and sections don't count toward completion.
+- The server validates the file on start and lists every problem.
+
+## Development
+
+```bash
+npm install        # typescript and @types/node only
+npm test
+npm run typecheck
+```
+
+Node runs the TypeScript directly (type stripping), so there's no build step.

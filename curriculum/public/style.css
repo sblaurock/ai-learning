@@ -1,0 +1,252 @@
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Editorial palette: warm paper, a rust accent for what to do next, green for
+   what's done. One light theme only; a second would double every colour
+   decision for a page used at a desk. */
+:root {
+  color-scheme: light;
+  --bg: #f5f0e6;
+  --surface: #fbf8f1;
+  --open: #f8f4ec;
+  --text: #2b2621;
+  --muted: #6b6156;
+  --rule: #e2d9c8;
+  --ring: #c9bca6;
+  --accent: #94391e;
+  --accent-dark: #7a2e17;
+  --done: #4a7443;
+  --warn: #9a5a08;
+  --highlight: #efe6d6;
+  --font: "Source Sans 3", system-ui, sans-serif;
+
+  /* Space between elements comes from this scale, so it stays even. */
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* A card's columns: inner padding, then the status mark, then text at
+     --indent. The tasks of a multi-task section step in one level, so their
+     marks sit under the section's title and read as part of it. */
+  --pad: 1.25rem;
+  --mark: 1.125rem;
+  --chevron: 1rem;
+  --gutter: var(--space-3);
+  --indent: calc(var(--pad) + var(--mark) + var(--gutter));
+  --radius: 6px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: .15em; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.app { max-width: 1120px; margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-6); }
+.loading { color: var(--muted); }
+
+.eyebrow {
+  font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted);
+}
+.time { flex: none; color: var(--muted); font-size: .875rem; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag {
+  flex: none; padding: 0 var(--space-2); border-radius: 99px;
+  background: var(--highlight); color: var(--muted); font-size: .75rem; font-weight: 600;
+}
+
+.bar { height: 6px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: inherit; background: var(--done); }
+
+/* Status mark: an empty ring, a pie filling inside the ring, or a filled tick.
+   The next task's ring takes the accent with a dot, matching its open panel. */
+.status {
+  position: relative; flex: none; width: var(--mark); height: var(--mark);
+  border: 1.5px solid var(--ring); border-radius: 50%;
+}
+.status.partial {
+  padding: 2px; border-color: var(--done);
+  background: conic-gradient(var(--done) var(--p), transparent 0) content-box;
+}
+.status.done { border-color: var(--done); background: var(--done); }
+.status.done::after {
+  content: ""; position: absolute; left: 50%; top: 45%;
+  width: 28%; height: 52%;
+  border: solid #fff; border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.status.next { border-color: var(--accent); }
+.status.next::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent);
+}
+
+.chevron { display: grid; place-items: center; flex: none; width: var(--chevron); height: var(--chevron); }
+.chevron::before {
+  content: ""; width: .45rem; height: .45rem;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  transform: translateX(-1px) rotate(-45deg); transition: transform .15s;
+}
+[aria-expanded="true"] > .chevron::before { transform: translateY(-2px) rotate(45deg); }
+
+.banner {
+  display: flex; align-items: center; gap: var(--space-4);
+  margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warn); border-radius: var(--radius); background: var(--highlight);
+}
+.banner p { flex: 1; }
+
+.button {
+  padding: var(--space-2) var(--space-4); border: 0; border-radius: 4px;
+  background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
+}
+.button:hover { background: var(--accent-dark); }
+.text-button {
+  padding: 0; border: 0; background: none; color: var(--accent);
+  font-size: .875rem; cursor: pointer;
+}
+.text-button:hover { text-decoration: underline; text-underline-offset: .15em; }
+
+/* Masthead */
+.masthead {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  padding-bottom: var(--space-4); margin-bottom: var(--space-6); border-bottom: 1px solid var(--rule);
+}
+.title { display: flex; align-items: center; gap: var(--space-2); }
+.about-button {
+  position: relative; display: grid; place-items: center; width: 1rem; height: 1rem; padding: 0;
+  border: 1px solid var(--ring); border-radius: 50%; background: none;
+  color: var(--muted); font-size: .625rem; font-weight: 700; line-height: 1; cursor: help;
+}
+/* Small to look at, but the area that takes a click or tap is larger. */
+.about-button::before { content: ""; position: absolute; inset: -4px; }
+.about-button:hover, .about-button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+/* Absolute rather than the popover default of fixed, so it scrolls with the
+   title it belongs to. The script sets top and left as it opens. */
+.about {
+  position: absolute; inset: auto; margin: var(--space-2) 0 0;
+  width: 34rem; max-width: calc(100vw - 2rem);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--surface); color: var(--text);
+  box-shadow: 0 8px 24px rgb(43 38 33 / .12);
+  font-size: .9375rem;
+}
+/* Closed popovers rely on the browser's display: none, so only set a layout
+   while open. */
+.about:popover-open { display: grid; gap: var(--space-3); }
+.masthead h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+.overall { display: flex; align-items: center; gap: var(--space-3); color: var(--muted); font-size: .875rem; }
+.overall .bar { width: 8rem; }
+
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+
+/* Sidebar */
+.sidebar { position: sticky; top: var(--space-5); }
+.chapter-list { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.chapter-link {
+  display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; align-items: start; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius);
+  color: var(--text); text-decoration: none; line-height: 1.35;
+}
+.chapter-link:hover { background: var(--highlight); }
+.chapter-link.current { background: var(--highlight); font-weight: 600; }
+.chapter-number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chapter-link.current .chapter-number { color: var(--accent); }
+.chapter-link .status { --mark: 1rem; margin-top: .1rem; }
+.list-heading { margin: var(--space-5) var(--space-3) var(--space-2); }
+.checked {
+  margin: var(--space-5) var(--space-3) 0; padding-top: var(--space-3);
+  border-top: 1px solid var(--rule); color: var(--muted); font-size: .8125rem;
+}
+
+/* Chapter */
+.chapter-header { margin-bottom: var(--space-5); }
+.chapter-header .eyebrow { margin-bottom: var(--space-1); }
+.chapter-header h2 { margin: 0 0 var(--space-2); font-size: 1.75rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+.lede { margin-bottom: var(--space-4); font-size: 1.0625rem; color: var(--muted); }
+.chapter-progress { display: flex; align-items: center; gap: var(--space-3); color: var(--muted); font-size: .875rem; }
+.chapter-progress .bar { width: 10rem; }
+
+/* Sections are cards. A one-task section is a card holding a single task. */
+.section {
+  margin-bottom: var(--space-4); padding: var(--space-1) 0;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+  overflow: hidden;
+}
+.section h3 { margin: 0; font-size: 1.0625rem; line-height: 1.35; font-weight: 600; }
+.section-header {
+  display: flex; align-items: center; gap: var(--gutter);
+  padding: var(--space-3) var(--pad) var(--space-2);
+}
+.section-header h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Line the section's totals up with the task times below, which sit before a chevron. */
+.section-header .time { margin-right: calc(var(--chevron) + var(--gutter)); }
+.summary { color: var(--muted); }
+.summary.indented { padding: 0 var(--pad) var(--space-3) var(--indent); }
+
+.tasks {
+  --lead: var(--indent); --text-start: calc(var(--lead) + var(--mark) + var(--gutter));
+  list-style: none; margin: 0; padding: 0; }
+/* Hairlines between tasks start where the text does, so the status marks read
+   as one column. */
+.tasks > li + li::before {
+  content: ""; display: block; height: 1px; margin: 0 var(--pad) 0 var(--text-start); background: var(--rule);
+}
+
+/* --lead is where a task's mark sits: the card's padding for a one-task card,
+   one level in for a task inside a section. Its text follows the mark. */
+.task { --text-start: calc(var(--lead, var(--pad)) + var(--mark) + var(--gutter)); }
+.task.open { background: var(--open); }
+.task-row {
+  display: flex; align-items: center; gap: var(--gutter); width: 100%;
+  padding: var(--space-3) var(--pad) var(--space-3) var(--lead, var(--pad)); border: 0; background: none;
+  text-align: left; line-height: 1.35; cursor: pointer;
+}
+.task-row:hover { background: var(--highlight); }
+/* In a one-task card the summary under the title belongs to the same item, so
+   it sits as close as a multi-task section's summary sits to its header. */
+h3 > .task-row { padding-bottom: var(--space-2); }
+.task-row:focus-visible { outline-offset: -2px; border-radius: var(--radius); }
+.task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.task.done .task-title,
+.section.done .section-header h3 { color: var(--muted); }
+
+.panel { display: grid; gap: var(--space-3); padding: 0 var(--pad) var(--space-4) var(--text-start); }
+.links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; margin: 0; padding: 0; }
+.links a { font-weight: 600; text-decoration: none; }
+.links a::after { content: " ↗" / ""; font-weight: 400; }
+.links a:hover { text-decoration: underline; }
+.note .eyebrow { margin-bottom: 2px; }
+.check-yourself { padding: var(--space-3) var(--space-4); border-radius: 4px; background: var(--highlight); }
+.actions { display: flex; align-items: center; gap: var(--space-4); padding-top: var(--space-1); }
+.completed { color: var(--done); font-size: .875rem; font-weight: 600; }
+
+@media (max-width: 700px) {
+  /* A narrow card can't spare the full padding twice over once tasks step in. */
+  :root { --pad: var(--space-4); }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .sidebar { position: static; }
+  .masthead { flex-wrap: wrap; }
+}

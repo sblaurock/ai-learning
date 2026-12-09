@@ -1,0 +1,418 @@
+{
+  "id": "ai-engineering",
+  "title": "AI engineering curriculum",
+  "checked": "November 2026",
+  "intro": "A self-paced curriculum for engineers who already use AI coding tools and want to understand what's underneath: how models work, how an agent harness works (by building one), the 2025–26 writing on harness engineering, and evals. Most of it is free; budget about $25–50 of API credit for the projects. Exercises are written in TypeScript with the Anthropic SDK. The Python SDK works the same way if you'd rather use it.\n\nA lot of 2025 tutorials break against today's API. temperature now returns an error. Fixed thinking budgets (budget_tokens) are replaced by adaptive thinking plus an effort setting. Prefilling the start of the model's reply no longer works. Forcing a tool call (tool_choice of any or a named tool) returns an error on the newest models, including Opus 5.5, so use auto and say in the prompt which tool to call. On Opus 5.5 you can't turn thinking off, and the default effort is medium, so set it explicitly. Keep the concepts from older material and check the code against the current docs.",
+  "chapters": [
+    {
+      "id": "models",
+      "title": "How models actually work",
+      "summary": "From the training pipeline to the API settings that decide an agent's cost and speed.",
+      "sections": [
+        {
+          "id": "deep-dive",
+          "title": "Karpathy, Deep Dive into LLMs like ChatGPT",
+          "summary": "Still the best single explanation of the full pipeline: pretraining data, tokenization, base models, fine-tuning, RL, and why models hallucinate.",
+          "tasks": [
+            { "id": "watch", "title": "Watch the video", "minutes": 210, "links": [{ "label": "YouTube", "url": "https://www.youtube.com/watch?v=7xTGNNLPyMI" }] }
+          ]
+        },
+        {
+          "id": "microgpt",
+          "title": "Transformer intuition, hands-on: microgpt",
+          "summary": "About 200 lines of dependency-free Python that trains a tiny GPT on a list of names and samples new ones. Run it, then read it for the shape of the thing: text becomes tokens, tokens become vectors, attention lets each position draw on the ones before it, and the model outputs a probability for every possible next token. The intuition is what you need, not the math, and changing what it trains on is the best way to make it stick.",
+          "tasks": [
+            { "id": "run", "title": "Run it", "minutes": 15, "links": [{ "label": "Walkthrough", "url": "https://karpathy.github.io/2026/02/12/microgpt/" }, { "label": "Source", "url": "https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95" }] },
+            {
+              "id": "read", "title": "Read it for the big picture", "minutes": 60,
+              "links": [{ "label": "Walkthrough", "url": "https://karpathy.github.io/2026/02/12/microgpt/" }],
+              "read": "The walkthrough alongside the source, with Claude explaining any Python. Follow what goes into and comes out of each stage.",
+              "skip": "The gradient and backpropagation details. Knowing that training nudges the numbers to make the right next token more likely is enough.",
+              "check": "What does the model output at each step, and what does sampling do with it? Use that to explain why the same prompt can give different answers."
+            }
+          ]
+        },
+        {
+          "id": "settings",
+          "title": "The settings you'll actually use",
+          "summary": "Four topics from the Claude API docs that connect how models work to why an agent is slow or expensive. Read only the parts named, and skip anything about older models. Answer each check question out loud from memory before moving on; if you can't, reread that part.",
+          "tasks": [
+            {
+              "id": "context-windows", "title": "Context windows", "minutes": 15,
+              "links": [{ "label": "Context windows", "url": "https://platform.claude.com/docs/en/build-with-claude/context-windows" }],
+              "read": "All of it except \"Context awareness\".",
+              "check": "What counts toward the window, and why is a 1M-token window not a reason to fill it?"
+            },
+            {
+              "id": "prompt-caching", "title": "Prompt caching", "minutes": 35,
+              "links": [
+                { "label": "Prompt caching", "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching" },
+                { "label": "Tool use with prompt caching", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching" }
+              ],
+              "read": "Prompt caching: \"How prompt caching works\", \"Pricing\", \"Automatic caching\" and \"Explicit cache breakpoints\", then, under \"Caching strategies and considerations\", \"What invalidates the cache\" and \"Tracking cache performance\". Tool use with prompt caching: all of it (it's short). This is the biggest lever on an agent's cost, and you'll use it in the next chapter.",
+              "skip": "The 1-hour cache, pre-warming and the long examples.",
+              "check": "What in an agent's request has to stay byte-identical from turn to turn, and which usage fields tell you the cache worked?"
+            },
+            {
+              "id": "thinking-and-effort", "title": "Thinking and effort", "minutes": 25,
+              "links": [
+                { "label": "Thinking", "url": "https://platform.claude.com/docs/en/build-with-claude/thinking" },
+                { "label": "Effort", "url": "https://platform.claude.com/docs/en/build-with-claude/effort" }
+              ],
+              "read": "Thinking: \"How thinking works\", \"Configuring thinking\", \"Thinking and effort\", \"Thinking with tool use\" and \"Thinking and prompt caching\". Effort: \"How effort works\", the Opus 5.5 and Sonnet 5.5 entries under \"Recommended effort levels\", and \"Effort with tool use\".",
+              "skip": "The separate Extended thinking page, which covers budget_tokens, the old approach.",
+              "check": "On Opus 5.5, which one setting would you change to make your agent cheaper, what does it trade away, and why shouldn't you change it in the middle of a cached conversation?"
+            },
+            {
+              "id": "tool-use", "title": "Tool use", "minutes": 20,
+              "links": [
+                { "label": "How tool use works", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works" },
+                { "label": "Handle tool calls", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls" },
+                { "label": "Define tools", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools" }
+              ],
+              "read": "All of \"How tool use works\": it explains the loop you'll build in the next chapter. \"Handle tool calls\" for the exact shape of tool_use and tool_result blocks, and for is_error. Skim \"Define tools\" for how to write tool descriptions.",
+              "check": "Walk through one full turn of the tool-use loop: what the model returns, what you send back, and how you report a tool that failed."
+            }
+          ]
+        },
+        {
+          "id": "prompting",
+          "title": "Prompting and structured outputs",
+          "summary": "The everyday craft under everything else: clear instructions, examples, keeping instructions apart from the data they act on, and output another program can parse. The first fix for a struggling AI feature is usually here.",
+          "tasks": [
+            {
+              "id": "read", "title": "Read them", "minutes": 45,
+              "links": [
+                { "label": "Prompting best practices", "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices" },
+                { "label": "Structured outputs", "url": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs" }
+              ],
+              "read": "Prompting best practices: all of it, slowing down on clear instructions, examples and separating instructions from data. Structured outputs: \"Why use structured outputs\", \"How it works\" and \"Important considerations\".",
+              "check": "Your feature's output feeds another program. What do structured outputs guarantee that asking for JSON in the prompt doesn't, and when is plain text still the better choice?"
+            }
+          ]
+        },
+        {
+          "id": "building-effective-agents",
+          "title": "Anthropic, Building Effective Agents",
+          "summary": "Sets up the vocabulary for everything after it: what counts as a workflow versus an agent, and the common patterns.",
+          "tasks": [
+            { "id": "read", "title": "Read it", "minutes": 30, "links": [{ "label": "Building Effective Agents", "url": "https://www.anthropic.com/research/building-effective-agents" }] }
+          ]
+        },
+        {
+          "id": "agentic-patterns",
+          "title": "Simon Willison, Agentic Engineering Patterns",
+          "summary": "A free guide that keeps being updated, written for experienced engineers rather than for people who only prompt their way to an app. Start with these four chapters.",
+          "tasks": [
+            { "id": "how-coding-agents-work", "title": "How coding agents work", "minutes": 30, "links": [{ "label": "Guide", "url": "https://simonwillison.net/guides/agentic-engineering-patterns/" }] },
+            { "id": "subagents", "title": "Subagents", "minutes": 30, "links": [{ "label": "Guide", "url": "https://simonwillison.net/guides/agentic-engineering-patterns/" }] },
+            { "id": "red-green-tdd", "title": "Red/green TDD", "minutes": 30, "links": [{ "label": "Guide", "url": "https://simonwillison.net/guides/agentic-engineering-patterns/" }] },
+            { "id": "anti-patterns", "title": "Anti-patterns", "minutes": 30, "links": [{ "label": "Guide", "url": "https://simonwillison.net/guides/agentic-engineering-patterns/" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harness",
+      "title": "Build your own harness",
+      "summary": "Build a code-editing agent with a loop you write yourself on the Messages API, then add the features real harnesses have. Building one is the fastest way to see what Claude Code is doing under the hood.",
+      "sections": [
+        {
+          "id": "build-an-agent",
+          "title": "Thorsten Ball, How to Build an Agent",
+          "summary": "A working code-editing agent in about 300 lines of Go: a loop plus three tools. Rebuild it in TypeScript with @anthropic-ai/sdk and no framework. Strands, the SDK's Tool Runner and the Claude Agent SDK all run the agent loop for you, and the loop is what this chapter is meant to teach.",
+          "tasks": [
+            { "id": "read", "title": "Read the post", "minutes": 45, "links": [{ "label": "How to Build an Agent", "url": "https://ampcode.com/notes/how-to-build-an-agent" }] },
+            {
+              "id": "rebuild", "title": "Rebuild it in TypeScript: a loop and three tools", "minutes": 180,
+              "links": [
+                { "label": "the-agent-loop", "url": "https://github.com/georgehanu/the-agent-loop" },
+                { "label": "Build a tool-using agent", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent" }
+              ],
+              "read": "If you want a scaffold, the-agent-loop is a six-lesson TypeScript course with no framework. Keep the API's tool-using agent tutorial open as a reference."
+            }
+          ]
+        },
+        {
+          "id": "harness-features",
+          "title": "Add the features real harnesses have",
+          "summary": "Every one of these maps to a Claude Code feature you already use.",
+          "tasks": [
+            { "id": "permission-gate", "title": "A bash tool with a permission gate", "minutes": 60 },
+            { "id": "budget", "title": "A step or token budget", "minutes": 30 },
+            { "id": "prompt-caching", "title": "Prompt caching", "minutes": 45, "read": "Keep the system prompt and the tool list byte-stable from turn to turn." },
+            { "id": "compaction", "title": "Context compaction when the conversation gets long", "minutes": 60 },
+            { "id": "sub-agent", "title": "A sub-agent that runs with a fresh context", "minutes": 60 },
+            { "id": "traces", "title": "JSONL trace logging", "minutes": 30, "read": "Log every request and response. The evals in chapter 4 are built on these traces." },
+            {
+              "id": "cost-and-latency", "title": "Cost and latency per run, measured from your traces", "minutes": 60,
+              "links": [
+                { "label": "Pricing", "url": "https://platform.claude.com/docs/en/about-claude/pricing" },
+                { "label": "Choosing a model", "url": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model" },
+                { "label": "Reducing latency", "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency" },
+                { "label": "Streaming", "url": "https://platform.claude.com/docs/en/build-with-claude/streaming" },
+                { "label": "Batch processing", "url": "https://platform.claude.com/docs/en/build-with-claude/batch-processing" }
+              ],
+              "read": "Work out what one run costs from the usage fields in your traces, then what 50,000 runs a day would cost. Add streaming and log the time to the first token. Choosing a model and Reducing latency cover the options; Batch processing halves the price of anything that can wait.",
+              "check": "Which step of your agent could move to a smaller model, and how would you show it didn't get worse? Chapter 4 gives you the tool for the second half."
+            }
+          ]
+        },
+        {
+          "id": "pi",
+          "title": "Read a real minimal harness: pi",
+          "summary": "Mario Zechner's harness is TypeScript, has four tools and a system prompt under 1,000 tokens, and deliberately leaves out MCP, sub-agents and plan mode.",
+          "tasks": [
+            {
+              "id": "read", "title": "Read the post and the source, and compare it to yours", "minutes": 60,
+              "links": [
+                { "label": "pi coding agent", "url": "https://www.mariozechner.at/posts/2025-11-30-pi-coding-agent/" },
+                { "label": "Source", "url": "https://github.com/earendil-works/pi" }
+              ],
+              "read": "The post links the old repository, which now redirects to earendil-works/pi. The agent itself is in packages/coding-agent."
+            }
+          ]
+        },
+        {
+          "id": "superpowers",
+          "title": "Read the Superpowers source",
+          "summary": "Its skills are mostly Markdown. Reading them alongside your own harness shows exactly how skills, hooks and injected context steer the model.",
+          "tasks": [
+            { "id": "read", "title": "Read the skills and hooks", "minutes": 60, "links": [{ "label": "Superpowers", "url": "https://github.com/obra/superpowers" }] }
+          ]
+        },
+        {
+          "id": "strands",
+          "title": "Compare with a framework: Strands Agents",
+          "optional": true,
+          "summary": "Once your own loop works, an hour reading how Strands structures the same pieces makes a useful comparison. In order from least to most abstracted: your own loop on the Messages API, the SDK's Tool Runner, Strands (which adds model providers, multi-agent patterns and Bedrock as its default), and the Claude Agent SDK.",
+          "tasks": [
+            { "id": "read", "title": "Read how Strands structures the loop", "minutes": 60, "links": [{ "label": "Strands Agents", "url": "https://strandsagents.com/" }] }
+          ]
+        },
+        {
+          "id": "coding-agent-course",
+          "title": "Building a Coding Agent from Scratch",
+          "optional": true,
+          "summary": "A more ambitious free course: eight articles and six videos.",
+          "tasks": [
+            { "id": "work-through", "title": "Work through the course", "minutes": 360, "links": [{ "label": "Course", "url": "https://github.com/decodingai-magazine/building-a-coding-agent-from-scratch-course" }] }
+          ]
+        },
+        {
+          "id": "dlai-coding-agents",
+          "title": "DeepLearning.AI, Building Coding Agents with Tool Execution",
+          "optional": true,
+          "summary": "A free short course.",
+          "tasks": [
+            { "id": "take", "title": "Take the course", "minutes": 81, "links": [{ "label": "Course", "url": "https://www.deeplearning.ai/courses/building-coding-agents-with-tool-execution" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harness-engineering",
+      "title": "Harness engineering",
+      "summary": "\"Harness engineering\" is the 2026 term for designing the tools, context, feedback loops and guardrails around a model. Read roughly in order, then build with it.",
+      "sections": [
+        {
+          "id": "context-and-tools",
+          "title": "Context and tools",
+          "tasks": [
+            { "id": "context-engineering", "title": "Effective context engineering for AI agents", "minutes": 30, "links": [{ "label": "Anthropic, Sep 2025", "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" }], "read": "All of it. The core idea: context is a scarce budget." },
+            { "id": "writing-tools", "title": "Writing effective tools for agents", "minutes": 30, "links": [{ "label": "Anthropic, Sep 2025", "url": "https://www.anthropic.com/engineering/writing-tools-for-agents" }], "read": "All of it: how to design tools for a model rather than for a human." },
+            {
+              "id": "skills-and-code-execution", "title": "Agent Skills, and Code execution with MCP", "minutes": 45,
+              "links": [
+                { "label": "Agent Skills", "url": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills" },
+                { "label": "Code execution with MCP", "url": "https://www.anthropic.com/engineering/code-execution-with-mcp" }
+              ],
+              "read": "Both posts. The shared idea: load context only when it's needed."
+            },
+            {
+              "id": "retrieval", "title": "Contextual Retrieval, and when you don't need retrieval at all", "minutes": 45,
+              "links": [{ "label": "Anthropic, Sep 2024", "url": "https://www.anthropic.com/news/contextual-retrieval" }],
+              "read": "All of it. It predates today's models, but the ideas hold: if the knowledge base fits in the prompt, skip retrieval; if it doesn't, combine embeddings with keyword search and give each chunk its context before indexing it.",
+              "check": "A customer wants an assistant over their internal docs. When would you give the agent search tools, as Claude Code does with grep, instead of an embeddings index, and what in a trace tells you retrieval, not the model, caused a wrong answer?"
+            }
+          ]
+        },
+        {
+          "id": "long-running",
+          "title": "Long-running agents",
+          "tasks": [
+            { "id": "effective-harnesses", "title": "Effective harnesses for long-running agents", "minutes": 30, "links": [{ "label": "Anthropic, Nov 2025", "url": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents" }], "read": "Then go straight on to the next one: they're a pair." },
+            { "id": "harness-design", "title": "Harness design for long-running apps", "minutes": 30, "links": [{ "label": "Anthropic, Mar 2026", "url": "https://www.anthropic.com/engineering/harness-design-long-running-apps" }], "read": "Planner, generator and evaluator agents, and why fresh-context resets beat compaction alone." },
+            { "id": "three-patterns", "title": "3 patterns for harnessing Claude's intelligence", "minutes": 20, "links": [{ "label": "Claude blog, Apr 2026", "url": "https://claude.com/blog/harnessing-claudes-intelligence" }], "read": "Strip the harness back as models improve." }
+          ]
+        },
+        {
+          "id": "wider-view",
+          "title": "The wider view",
+          "tasks": [
+            { "id": "bockeler", "title": "Böckeler, Harness engineering for coding agent users", "minutes": 40, "links": [{ "label": "Thoughtworks, Apr 2026", "url": "https://martinfowler.com/articles/harness-engineering.html" }], "read": "A useful framework: guides that steer the agent before it acts, and sensors that check its output afterwards." },
+            { "id": "openai", "title": "OpenAI, Harness engineering", "minutes": 20, "links": [{ "label": "OpenAI, Feb 2026", "url": "https://openai.com/index/harness-engineering/" }], "read": "The post that coined the term." },
+            { "id": "humanlayer", "title": "HumanLayer, Advanced context engineering for coding agents", "minutes": 30, "links": [{ "label": "HumanLayer", "url": "https://www.humanlayer.dev/blog/advanced-context-engineering" }], "read": "The research → plan → implement workflow, a close cousin of Superpowers." },
+            { "id": "marmelab", "title": "Marmelab, The State of AI Harness Engineering 2026", "minutes": 30, "links": [{ "label": "Marmelab, Sep 2026", "url": "https://marmelab.com/blog/2026/09/24/the-state-of-ai-harness-engineering-2026.html" }], "read": "The skeptical counterweight. About 60% of the harnesses big enough to test had neither tests nor evals, and only a small fraction of the security rules in public CLAUDE.md files were backed by a real control. Use executable guards, not prose." },
+            { "id": "agent-memory", "title": "The components of agent memory", "minutes": 30, "links": [{ "label": "Anthropic, Nov 2026", "url": "https://www.anthropic.com/engineering/components-of-agent-memory" }] }
+          ]
+        },
+        {
+          "id": "prompt-injection",
+          "title": "Simon Willison, The lethal trifecta",
+          "summary": "Prompt injection is the security problem that matters once an agent reads untrusted text and has tools. This short post is the common frame for it.",
+          "tasks": [
+            {
+              "id": "read", "title": "Read it", "minutes": 20,
+              "links": [{ "label": "simonwillison.net, Jun 2025", "url": "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/" }],
+              "read": "An agent with access to private data, exposure to untrusted content and a way to send data out can be made to leak that data by text it reads. The fix is removing one of the three, not a better prompt.",
+              "check": "Which legs of the trifecta does your chapter 2 agent have once it can run bash, and why doesn't a permission prompt alone make it safe to point at a customer's data?"
+            }
+          ]
+        },
+        {
+          "id": "build",
+          "title": "Build",
+          "summary": "Put the reading to work on your own tools.",
+          "tasks": [
+            { "id": "mcp-server", "title": "An MCP server in TypeScript", "minutes": 180, "read": "Pick something from a domain you know well, so the interesting problems are in the tool design rather than the subject. Ideally a non-coding one, such as support tickets or internal docs, so you also have an agent shaped like product work." },
+            { "id": "skill-and-hook", "title": "One custom skill and one hook for your own workflow", "minutes": 90 },
+            { "id": "agent-sdk-port", "title": "Port your chapter 2 agent to the Claude Agent SDK", "minutes": 120, "links": [{ "label": "Claude Agent SDK", "url": "https://code.claude.com/docs/en/agent-sdk" }], "read": "The SDK is the Claude Code harness packaged as a library. Notice what you hand off when you use it." }
+          ]
+        },
+        {
+          "id": "agentic-ai-course",
+          "title": "Coursera, Agentic AI (Andrew Ng)",
+          "optional": true,
+          "summary": "Vendor-neutral and in Python, covering reflection, tool use, planning and multi-agent patterns with a strong focus on evals. Take it instead of this chapter's reading if you prefer a structured course; doing both is redundant.",
+          "tasks": [
+            { "id": "take", "title": "Take the course", "minutes": 600, "links": [{ "label": "Coursera", "url": "https://www.coursera.org/learn/dlai-agentic-ai" }] }
+          ]
+        },
+        {
+          "id": "anthropic-academy",
+          "title": "Anthropic Academy",
+          "optional": true,
+          "summary": "Free courses. These are the ones worth taking at this level; skip Claude Code 101.",
+          "tasks": [
+            { "id": "subagents", "title": "Introduction to subagents", "minutes": 30, "links": [{ "label": "Anthropic Academy", "url": "https://anthropic.skilljar.com/introduction-to-subagents" }] },
+            { "id": "agent-skills", "title": "Introduction to agent skills", "minutes": 30, "links": [{ "label": "Anthropic Academy", "url": "https://anthropic.skilljar.com/introduction-to-agent-skills" }] },
+            { "id": "claude-code-in-action", "title": "Claude Code in Action", "minutes": 90, "links": [{ "label": "Anthropic Academy", "url": "https://anthropic.skilljar.com/claude-code-in-action" }] },
+            { "id": "building-with-the-api", "title": "Building with the Claude API (selected parts)", "minutes": 120, "links": [{ "label": "Anthropic Academy", "url": "https://anthropic.skilljar.com/claude-with-the-anthropic-api" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evals",
+      "title": "Evals",
+      "summary": "Measure your harness: graded tasks, failure traces, one change at a time.",
+      "sections": [
+        {
+          "id": "demystifying-evals",
+          "title": "Anthropic, Demystifying evals for AI agents",
+          "tasks": [
+            { "id": "read", "title": "Read it", "minutes": 45, "links": [{ "label": "Anthropic, Jan 2026", "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents" }] }
+          ]
+        },
+        {
+          "id": "evals-faq",
+          "title": "Hamel Husain & Shreya Shankar, AI Evals FAQ",
+          "summary": "Free, and centred on error analysis: read your traces before you build any metrics.",
+          "tasks": [
+            { "id": "read", "title": "Read it", "minutes": 90, "links": [{ "label": "AI Evals FAQ", "url": "https://hamel.dev/blog/posts/evals-faq/" }] }
+          ]
+        },
+        {
+          "id": "eval-suite",
+          "title": "Build an eval suite for your agent",
+          "summary": "Use the chapter 2 agent and its JSONL traces. Decide what success means first, grade with tests where you can, and with an LLM judge where you can't.",
+          "tasks": [
+            {
+              "id": "success-criteria", "title": "Write down what success means before writing any tasks", "minutes": 30,
+              "links": [{ "label": "Define success criteria", "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests" }],
+              "read": "\"Define your success criteria\" and \"Common success criteria\". In customer work this is the first conversation to have: agreed criteria turn \"it feels worse\" into a number."
+            },
+            { "id": "write-tasks", "title": "Write about 15 tasks, each graded by tests passing or failing", "minutes": 120 },
+            { "id": "run-repeatedly", "title": "Run each task several times", "minutes": 45 },
+            { "id": "read-traces", "title": "Read the failure traces", "minutes": 60 },
+            {
+              "id": "llm-judge", "title": "Add an LLM judge for one output tests can't grade", "minutes": 90,
+              "links": [{ "label": "Hamel Husain, LLM-as-a-Judge", "url": "https://hamel.dev/blog/posts/llm-judge/" }],
+              "read": "Pick an output with no single right answer, such as the agent's summary of what it changed. Label 20 or so yourself, pass or fail with a one-line critique each, then write a judge prompt and measure how often it agrees with you. Improve the prompt, not your labels, until it agrees often enough to trust."
+            },
+            { "id": "change-and-remeasure", "title": "Change one thing in the harness and re-measure", "minutes": 60 }
+          ]
+        },
+        {
+          "id": "dlai-evaluating-agents",
+          "title": "DeepLearning.AI, Evaluating AI Agents",
+          "optional": true,
+          "summary": "A free short course.",
+          "tasks": [
+            { "id": "take", "title": "Take the course", "minutes": 161, "links": [{ "label": "Course", "url": "https://www.deeplearning.ai/courses/evaluating-ai-agents" }] }
+          ]
+        },
+        {
+          "id": "ai-engineering-book",
+          "title": "Chip Huyen, AI Engineering (O'Reilly, 2025)",
+          "optional": true,
+          "summary": "A reference for breadth, not a requirement. The free reading in this curriculum already covers its evaluation and retrieval chapters. What it adds is one vendor-neutral book across the whole field, and its chapter on system architecture and user feedback is the best treatment of designing feedback loops into a product. Its model examples date from 2024. About $60; check whether your employer or library gives you O'Reilly's online library first.",
+          "tasks": [
+            { "id": "architecture-and-feedback", "title": "The chapter on AI engineering architecture and user feedback", "minutes": 120 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-model",
+      "title": "Train your own chat model",
+      "optional": true,
+      "summary": "For curiosity more than day-to-day work, though the fine-tuning stage connects to harness work: system prompts, chat turns and tool calls are just special tokens the model was fine-tuned to follow. Do microgpt (chapter 1) first, because it makes this code readable. Time-box it to about a weekend: run each stage once and read its code, and don't tune hyperparameters or chase quality.",
+      "sections": [
+        {
+          "id": "nanochat",
+          "title": "Karpathy, nanochat",
+          "summary": "A minimal, complete ChatGPT-style pipeline: tokenizer, pretraining, supervised fine-tuning and a small web chat page. Its CPU/Apple Silicon script runs on a Mac in a few hours, unattended, and gives a very bad model you can chat with. About $100 for ~4 hours on a rented 8×H100 machine gives a less bad one. The scripts change between versions, so check the repo for the current run commands.",
+          "tasks": [
+            { "id": "mac-run", "title": "Run it on a Mac: tokenizer → pretraining → fine-tuning → chat", "minutes": 60, "links": [{ "label": "nanochat", "url": "https://github.com/karpathy/nanochat" }], "read": "The time here is your attention, not the training, which can run overnight." },
+            { "id": "read-stages", "title": "Read each stage's code", "minutes": 240 }
+          ]
+        },
+        {
+          "id": "raschka",
+          "title": "Raschka, Build a Large Language Model (From Scratch), chapter 7",
+          "optional": true,
+          "summary": "A gentler alternative: instruction-tunes GPT-2's pretrained weights on a laptop. It works best read as part of the whole book.",
+          "tasks": [
+            { "id": "chapter-7", "title": "Work through chapter 7", "minutes": 240, "links": [{ "label": "LLMs-from-scratch", "url": "https://github.com/rasbt/LLMs-from-scratch" }] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "python",
+      "title": "Python fluency",
+      "optional": true,
+      "summary": "Enough to write small scripts and change Python-first AI material without looking things up. The rest of the curriculum only needs you to read Python.",
+      "sections": [
+        {
+          "id": "tutorial",
+          "title": "The official Python tutorial",
+          "tasks": [
+            { "id": "setup", "title": "Set up a current Python with uv", "minutes": 20, "links": [{ "label": "uv", "url": "https://docs.astral.sh/uv/" }], "read": "macOS ships an old system Python. uv installs and manages current versions per project." },
+            { "id": "chapters", "title": "Chapters 3–5 and 9", "minutes": 150, "links": [{ "label": "Python tutorial", "url": "https://docs.python.org/3/tutorial/" }], "read": "The basics, control flow, data structures and classes." }
+          ]
+        },
+        {
+          "id": "write-python",
+          "title": "Write some Python",
+          "tasks": [
+            { "id": "small-scripts", "title": "Write five small scripts", "minutes": 60, "read": "Small problems you'd normally solve in JavaScript." },
+            { "id": "change-microgpt", "title": "Make one change to microgpt and run it", "minutes": 30, "read": "For example, a different dataset or a bigger context." }
+          ]
+        }
+      ]
+    }
+  ]
+}

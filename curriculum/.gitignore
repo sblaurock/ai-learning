@@ -1,0 +1,4 @@
+node_modules/
+# Real progress is personal; only the .progress.example.json starting points are committed.
+curricula/*.progress.json
+*.tmp-*
