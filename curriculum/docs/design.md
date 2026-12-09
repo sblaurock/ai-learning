@@ -81,7 +81,7 @@ authentication, so it must not be reachable from the local network.
   "id": "ai-engineering",
   "title": "AI Engineering",
   "checked": "2026-11",          // when links and facts were last verified
-  "intro": "…",                  // shown above chapter 1
+  "intro": "…",                  // shown behind a (?) beside the title
   "chapters": [{
     "id": "models",
     "title": "How models actually work",
@@ -186,8 +186,8 @@ authentication, so it must not be reachable from the local network.
   optional chapters under their own heading and the date the content was last
   checked at the foot. The main pane shows one chapter. The open chapter is in
   the URL hash (`#models`), so a reload keeps the place without storing
-  anything. The curriculum's intro sits above the first chapter, open until
-  the first task is done and collapsed after that.
+  anything. The curriculum's intro sits behind a (?) beside the title, in a
+  native popover, so it's one click away without pushing the chapter down.
 - **One status mark everywhere:** an empty ring for not started, a ring
   filling like a pie for partly done (sections and chapters), a filled green
   tick for done, and a rust ring with a dot for the next task. The mark is

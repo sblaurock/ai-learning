@@ -19,13 +19,10 @@ let data;
 
 // Tasks the reader has opened or closed by hand. Tracking "closed" separately
 // lets them close the auto-opened next task without it springing back.
-// `intro` stays undecided until the reader toggles it, so its default can
-// follow progress: open for someone starting out, out of the way after that.
 const ui = {
   chapterId: '',
   opened: /** @type {Set<string>} */ (new Set()),
   closed: /** @type {Set<string>} */ (new Set()),
-  intro: /** @type {boolean | null} */ (null),
   error: '',
 };
 
@@ -108,10 +105,28 @@ function errorBanner() {
     h('button', { type: 'button', class: 'text-button', 'data-dismiss': '' }, 'Dismiss'));
 }
 
+/**
+ * The curriculum's intro, behind a (?) beside the title. It's a native
+ * popover, so the browser handles Escape, clicking away and returning focus.
+ */
+function about() {
+  const text = data.curriculum.intro;
+  if (!text) return [];
+  return [
+    h('button', {
+      type: 'button', class: 'about-button', popovertarget: 'about',
+      'aria-label': 'About this curriculum', 'data-focus-key': 'about',
+    }, '?'),
+    h('div', { id: 'about', class: 'about', popover: 'auto', role: 'dialog', 'aria-labelledby': 'about-heading' },
+      h('p', { class: 'eyebrow', id: 'about-heading' }, 'About this curriculum'),
+      ...text.split(/\n{2,}/).map(paragraph => h('p', {}, paragraph))),
+  ];
+}
+
 function masthead() {
   const { tasksDone, tasksTotal } = overallStats(data.progress, data.curriculum);
   return h('header', { class: 'masthead' },
-    h('h1', {}, data.curriculum.title),
+    h('div', { class: 'title' }, h('h1', {}, data.curriculum.title), ...about()),
     h('div', { class: 'overall' },
       h('span', {}, `${tasksDone} of ${tasksTotal} tasks done`),
       progressBar(tasksDone, tasksTotal, 'tasks')));
@@ -222,18 +237,6 @@ function sectionView(chapter, section, next) {
       h('li', {}, taskView(chapter, section, task, { title: task.title, next })))));
 }
 
-function introView() {
-  const text = data.curriculum.intro;
-  if (!text) return null;
-  const open = ui.intro ?? overallStats(data.progress, data.curriculum).tasksDone === 0;
-  return h('section', { class: 'intro' },
-    h('button', {
-      type: 'button', class: 'intro-toggle', 'data-intro': '', 'data-focus-key': 'intro',
-      'aria-expanded': String(open), 'aria-controls': 'intro-text',
-    }, h('span', {}, 'About this curriculum'), h('span', { class: 'chevron', 'aria-hidden': 'true' })),
-    open && h('div', { class: 'intro-text', id: 'intro-text' }, ...text.split(/\n{2,}/).map(paragraph => h('p', {}, paragraph))));
-}
-
 /** @param {Chapter} chapter */
 function chapterView(chapter) {
   const stats = chapterStats(data.progress, chapter);
@@ -243,7 +246,6 @@ function chapterView(chapter) {
     ? `All ${stats.sectionsTotal} sections done`
     : `${stats.sectionsDone} of ${stats.sectionsTotal} sections done`;
   return h('main', { class: 'chapter' },
-    chapter === data.curriculum.chapters[0] && introView(),
     h('header', { class: 'chapter-header' },
       h('p', { class: 'eyebrow' }, number ? `Chapter ${number}` : 'Optional chapter'),
       h('h2', {}, chapter.title),
@@ -336,11 +338,19 @@ app.addEventListener('click', event => {
     void setTask(String(el.dataset.undo), false);
   } else if ((el = control('toggle'))) {
     toggleTask(String(el.dataset.toggle));
-  } else if ((el = control('intro'))) {
-    ui.intro = el.getAttribute('aria-expanded') !== 'true';
-    render();
   }
 });
+
+// Place the popover under the title as it opens. Popovers don't bubble their
+// toggle events, so listen in the capture phase.
+app.addEventListener('beforetoggle', event => {
+  const popover = event.target;
+  if (!(event instanceof ToggleEvent) || event.newState !== 'open' || !(popover instanceof HTMLElement)) return;
+  const title = /** @type {HTMLElement} */ (popover.closest('.title'));
+  const rect = title.getBoundingClientRect();
+  popover.style.top = `${rect.bottom + window.scrollY + 8}px`;
+  popover.style.left = `${rect.left + window.scrollX}px`;
+}, true);
 
 window.addEventListener('hashchange', () => {
   ui.chapterId = chapterFromHash();
