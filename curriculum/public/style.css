@@ -25,7 +25,7 @@
   --highlight: #efe6d6;
   --font: "Source Sans 3", system-ui, sans-serif;
 
-  /* Every gap on the page comes from this scale, so spacing stays even. */
+  /* Space between elements comes from this scale, so it stays even. */
   --space-1: .25rem;
   --space-2: .5rem;
   --space-3: .75rem;
@@ -135,15 +135,17 @@ button { font: inherit; color: inherit; }
 }
 .title { display: flex; align-items: center; gap: var(--space-2); }
 .about-button {
-  display: grid; place-items: center; width: 1rem; height: 1rem; padding: 0;
+  position: relative; display: grid; place-items: center; width: 1rem; height: 1rem; padding: 0;
   border: 1px solid var(--ring); border-radius: 50%; background: none;
   color: var(--muted); font-size: .625rem; font-weight: 700; line-height: 1; cursor: help;
 }
+/* Small to look at, but the area that takes a click or tap is larger. */
+.about-button::before { content: ""; position: absolute; inset: -4px; }
 .about-button:hover, .about-button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 /* Absolute rather than the popover default of fixed, so it scrolls with the
    title it belongs to. The script sets top and left as it opens. */
 .about {
-  position: absolute; inset: auto; margin: 0;
+  position: absolute; inset: auto; margin: var(--space-2) 0 0;
   width: 34rem; max-width: calc(100vw - 2rem);
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--rule); border-radius: var(--radius);
@@ -198,7 +200,7 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: var(--gutter);
   padding: var(--space-3) var(--pad) var(--space-2);
 }
-.section-header h3 { flex: 1; }
+.section-header h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* Line the section's totals up with the task times below, which sit before a chevron. */
 .section-header .time { margin-right: calc(var(--chevron) + var(--gutter)); }
 .summary { color: var(--muted); }
@@ -227,14 +229,14 @@ button { font: inherit; color: inherit; }
    it sits as close as a multi-task section's summary sits to its header. */
 h3 > .task-row { padding-bottom: var(--space-2); }
 .task-row:focus-visible { outline-offset: -2px; border-radius: var(--radius); }
-.task-title { flex: 1; min-width: 0; }
+.task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .task.done .task-title,
 .section.done .section-header h3 { color: var(--muted); }
 
 .panel { display: grid; gap: var(--space-3); padding: 0 var(--pad) var(--space-4) var(--text-start); }
 .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; margin: 0; padding: 0; }
 .links a { font-weight: 600; text-decoration: none; }
-.links a::after { content: " ↗"; font-weight: 400; }
+.links a::after { content: " ↗" / ""; font-weight: 400; }
 .links a:hover { text-decoration: underline; }
 .note .eyebrow { margin-bottom: 2px; }
 .check-yourself { padding: var(--space-3) var(--space-4); border-radius: 4px; background: var(--highlight); }
@@ -242,7 +244,9 @@ h3 > .task-row { padding-bottom: var(--space-2); }
 .completed { color: var(--done); font-size: .875rem; font-weight: 600; }
 
 @media (max-width: 700px) {
-  .layout { grid-template-columns: 1fr; gap: var(--space-5); }
+  /* A narrow card can't spare the full padding twice over once tasks step in. */
+  :root { --pad: var(--space-4); }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
   .sidebar { position: static; }
   .masthead { flex-wrap: wrap; }
 }

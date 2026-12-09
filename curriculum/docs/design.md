@@ -134,8 +134,9 @@ authentication, so it must not be reachable from the local network.
 }
 ```
 
-- **Missing means not done.** A task only appears once it has been checked;
-  unchecking keeps the entry with `done: false` and drops `doneAt`.
+- **Missing means not done.** A task only appears once it has been marked
+  complete; marking it not complete keeps the entry with `done: false` and
+  drops `doneAt`.
 - **The example file is the starting point.** On first run, if
   `<name>.progress.json` doesn't exist, the server copies it from
   `<name>.progress.example.json`. Someone cloning the repo starts from the
@@ -214,7 +215,7 @@ authentication, so it must not be reachable from the local network.
   for what's done, thin rules) with Source Sans 3 throughout, bundled with the
   app so it looks the same everywhere and makes no third-party requests. One
   light theme: the page is used at a desk, and a second theme would double
-  every colour decision. Spacing comes from one scale, and a card's text starts
+  every colour decision. Space between elements comes from one scale, and a card's text starts
   at one indent after the status column. A multi-task section's tasks step in
   one level, their marks under the section title, so they read as its parts. Below roughly
   tablet width the sidebar stacks above the chapter.
@@ -235,7 +236,7 @@ Recorded here because it shaped phase 1. Not built yet.
   self-grading, so the repo works for anyone who clones it.
 - **Every question, and every rubric point, lists the task IDs it covers.** A
   missed question then names exactly what to restudy, and those tasks get a
-  **Review** badge in the checklist. They stay checked; the badge is a
+  **Review** badge in the checklist. They stay complete; the badge is a
   pointer, not a penalty.
 - Grading needs the server to call the Claude API, which adds the first
   runtime dependency (`@anthropic-ai/sdk`) and a key in a git-ignored `.env`.

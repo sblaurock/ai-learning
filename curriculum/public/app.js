@@ -74,6 +74,18 @@ function statusMark(done, total, next = false) {
   });
 }
 
+/**
+ * A duration shown compactly but read out in words, since a screen reader may
+ * say "45m" as "45 metres".
+ * @param {number} minutes
+ */
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  const plural = (/** @type {number} */ n, /** @type {string} */ unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const spoken = [hours > 0 && plural(hours, 'hour'), rest > 0 && plural(rest, 'minute')].filter(Boolean).join(' ');
+  return h('span', {}, h('span', { 'aria-hidden': 'true' }, formatMinutes(minutes)), srOnly(spoken));
+}
+
 const optionalTag = () => h('span', { class: 'tag' }, 'Optional');
 const srOnly = (/** @type {string} */ text) => h('span', { class: 'sr-only' }, text);
 
@@ -145,7 +157,7 @@ function chapterLink(chapter) {
     },
     h('span', { class: 'chapter-number' }, number ? String(number) : ''),
     h('span', { class: 'chapter-name' }, chapter.title),
-    statusMark(stats.sectionsDone, stats.sectionsTotal),
+    statusMark(stats.tasksDone, stats.tasksTotal),
     srOnly(`, ${stats.sectionsDone} of ${stats.sectionsTotal} sections done`)));
 }
 
@@ -164,15 +176,21 @@ function note(label, text, className) {
   return text ? h('div', { class: className ? `note ${className}` : 'note' }, h('p', { class: 'eyebrow' }, label), h('p', {}, text)) : null;
 }
 
-/** @param {string} path @param {boolean} done @param {string | undefined} doneAt */
-function taskActions(path, done, doneAt) {
+/**
+ * Several panels can be open at once, so each button names its task for
+ * screen readers, which otherwise list identical "Mark as complete" buttons.
+ * @param {string} path @param {string} title @param {boolean} done @param {string | undefined} doneAt
+ */
+function taskActions(path, title, done, doneAt) {
   if (!done) {
     return h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'button', 'data-complete': path, 'data-focus-key': `complete:${path}` }, 'Mark as complete'));
+      h('button', { type: 'button', class: 'button', 'data-complete': path, 'data-focus-key': `complete:${path}` },
+        'Mark as complete', srOnly(`: ${title}`)));
   }
   return h('div', { class: 'actions' },
     h('p', { class: 'completed' }, doneAt ? `Completed ${formatDate(doneAt)}` : 'Completed'),
-    h('button', { type: 'button', class: 'text-button', 'data-undo': path, 'data-focus-key': `undo:${path}` }, 'Mark as not complete'));
+    h('button', { type: 'button', class: 'text-button', 'data-undo': path, 'data-focus-key': `undo:${path}` },
+      'Mark as not complete', srOnly(`: ${title}`)));
 }
 
 /**
@@ -194,15 +212,15 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
 
   const row = h('button', {
     type: 'button', class: 'task-row', 'data-toggle': path, 'data-focus-key': `row:${path}`,
-    'aria-expanded': String(open), 'aria-controls': panelId,
+    'aria-expanded': String(open), 'aria-controls': open ? panelId : undefined,
   },
   statusMark(done ? 1 : 0, 1, isNext),
   h('span', { class: 'task-title' }, srOnly(done ? 'Done: ' : isNext ? 'Next: ' : ''), title),
   optional && optionalTag(),
-  h('span', { class: 'time' }, formatMinutes(task.minutes)),
+  h('span', { class: 'time' }, duration(task.minutes)),
   h('span', { class: 'chevron', 'aria-hidden': 'true' }));
 
-  const classes = ['task', done && 'done', isNext && 'next', open && 'open'].filter(Boolean).join(' ');
+  const classes = ['task', done && 'done', open && 'open'].filter(Boolean).join(' ');
   return h('div', { class: classes },
     heading ? h('h3', {}, row) : row,
     summary && h('p', { class: 'summary indented' }, summary),
@@ -212,7 +230,7 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
       note('Read', task.read),
       note('Skip', task.skip),
       note('Check yourself', task.check, 'check-yourself'),
-      taskActions(path, done, progress?.doneAt)));
+      taskActions(path, title, done, progress?.doneAt)));
 }
 
 /** @param {Chapter} chapter @param {Section} section @param {string | null} next */
@@ -232,7 +250,7 @@ function sectionView(chapter, section, next) {
       statusMark(doneCount, section.tasks.length),
       h('h3', {}, section.title),
       section.optional && optionalTag(),
-      h('span', { class: 'time' }, `${doneCount} of ${section.tasks.length} · ${formatMinutes(sectionMinutes(section))}`)),
+      h('span', { class: 'time' }, `${doneCount} of ${section.tasks.length} · `, duration(sectionMinutes(section)))),
     section.summary && h('p', { class: 'summary indented' }, section.summary),
     h('ul', { class: 'tasks' }, ...section.tasks.map(task =>
       h('li', {}, taskView(chapter, section, task, { title: task.title, next })))));
@@ -253,34 +271,56 @@ function chapterView(chapter) {
       chapter.summary && h('p', { class: 'lede' }, chapter.summary),
       h('div', { class: 'chapter-progress' },
         progressBar(stats.tasksDone, stats.tasksTotal, 'tasks'),
-        h('span', {}, `${status} · about ${formatMinutes(stats.minutes)}`))),
+        h('span', {}, `${status} · about `, duration(stats.minutes)))),
     ...chapter.sections.map(section => sectionView(chapter, section, next)));
+}
+
+/**
+ * The control to focus for a key. A task's complete and undo buttons replace
+ * each other, and its panel can fold away, so when the control itself is gone
+ * fall back to its counterpart, then to the task's row.
+ * @param {string} key
+ */
+function focusTarget(key) {
+  const find = (/** @type {string} */ k) => /** @type {HTMLElement | null} */ (app.querySelector(`[data-focus-key="${CSS.escape(k)}"]`));
+  const [kind, path] = key.split(':');
+  if (kind !== 'complete' && kind !== 'undo') return find(key);
+  return find(key) ?? find(`${kind === 'complete' ? 'undo' : 'complete'}:${path}`) ?? find(`row:${path}`);
 }
 
 /** @param {string} [focusKey] where focus should land when the control that had it is gone */
 function render(focusKey) {
   // The whole page is rebuilt on each change, so put keyboard focus back on
-  // the control that had it.
+  // the control that had it. Removing an open popover hides it without a
+  // toggle event, so reopen it rather than let it vanish under the reader
+  // with its state left behind.
   const key = focusKey ?? (document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focusKey : undefined);
+  const aboutWasOpen = Boolean(aboutPopover()?.matches(':popover-open'));
   app.replaceChildren(
     errorBanner() ?? '',
     masthead(),
     h('div', { class: 'layout' }, sidebar(), chapterView(currentChapter())));
-  if (key) {
-    /** @type {HTMLElement | null} */ (app.querySelector(`[data-focus-key="${CSS.escape(key)}"]`))?.focus();
-  }
+  if (aboutWasOpen) showAbout();
+  if (key) focusTarget(key)?.focus();
 }
 
-/** @param {string} path @param {Progress['tasks'][string] | undefined} previous */
-function rollback(path, previous) {
+/**
+ * Undoes an optimistic change, including whether the task was open, so a
+ * failed save leaves the page as it was.
+ * @param {string} path @param {Progress['tasks'][string] | undefined} previous @param {boolean} wasOpened
+ */
+function rollback(path, previous, wasOpened) {
   if (previous === undefined) delete data.progress.tasks[path];
   else data.progress.tasks[path] = previous;
+  if (wasOpened) ui.opened.add(path);
+  else ui.opened.delete(path);
 }
 
 /** @param {string} path @param {boolean} done */
 async function setTask(path, done) {
   // Optimistic: show the change at once, and undo it if the save fails.
   const previous = data.progress.tasks[path];
+  const wasOpened = ui.opened.has(path);
   data.progress.tasks[path] = done ? { done: true, doneAt: new Date().toISOString() } : { done: false };
   ui.error = '';
   // A finished task folds away so the next one, which opens by default, is
@@ -299,14 +339,14 @@ async function setTask(path, done) {
     if (res.status >= 400 && res.status < 500) {
       // The server understood and refused, typically a task an edited
       // curriculum no longer has, so a running server isn't the problem.
-      rollback(path, previous);
+      rollback(path, previous, wasOpened);
       ui.error = "Couldn't save that change. The curriculum may have changed; reload the page.";
       return render();
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     data.progress = await res.json();
   } catch {
-    rollback(path, previous);
+    rollback(path, previous, wasOpened);
     ui.error = "Couldn't save that change. Is the server still running?";
   }
   render();
@@ -384,6 +424,7 @@ app.addEventListener('click', event => {
   const popover = aboutPopover();
   const close = aboutHover.closeOnClick ?? (aboutHover.pinned && Boolean(popover?.matches(':popover-open')));
   aboutHover.closeOnClick = null;
+  clearTimeout(aboutHover.timer);
   if (close) {
     if (popover?.matches(':popover-open')) popover.hidePopover();
   } else {
@@ -401,12 +442,21 @@ app.addEventListener('beforetoggle', event => {
     aboutHover.pinned = false;
     return;
   }
-  // Place it under the title as it opens.
+  placeAbout(popover);
+}, true);
+
+/** Puts the popover under the title; its margin sets the gap. @param {HTMLElement} popover */
+function placeAbout(popover) {
   const title = /** @type {HTMLElement} */ (popover.closest('.title'));
   const rect = title.getBoundingClientRect();
-  popover.style.top = `${rect.bottom + window.scrollY + 8}px`;
+  popover.style.top = `${rect.bottom + window.scrollY}px`;
   popover.style.left = `${rect.left + window.scrollX}px`;
-}, true);
+}
+
+window.addEventListener('resize', () => {
+  const popover = aboutPopover();
+  if (popover?.matches(':popover-open')) placeAbout(popover);
+});
 
 window.addEventListener('hashchange', () => {
   ui.chapterId = chapterFromHash();
