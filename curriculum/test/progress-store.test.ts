@@ -129,3 +129,55 @@ test('read() returns a copy, not the live state', async () => {
   store.read().tasks['one/pair/a'] = { done: true };
   assert.deepEqual(store.read().tasks, {});
 });
+
+const attempt = {
+  at: '2026-12-09T10:00:00.000Z', score: 0.9, passed: true, graded: 'claude' as const,
+  questions: ['c1'], missed: {}, feedback: {}, answers: {},
+};
+
+test('a progress file without quizzes starts with none', async () => {
+  const { curriculum } = await setup({ 'sample.progress.json': { version: 1, tasks: {} } });
+  const store = await openProgressStore(curriculum, known, clock);
+  assert.deepEqual(store.read().quizzes, {});
+});
+
+test('a progress file whose quizzes are not an object is refused', async () => {
+  const { curriculum } = await setup({ 'sample.progress.json': { version: 1, tasks: {}, quizzes: [] } });
+  await assert.rejects(openProgressStore(curriculum, known, clock), /"quizzes" must be an object/);
+});
+
+test('a quiz entry without a list of attempts is refused', async () => {
+  const { curriculum } = await setup({ 'sample.progress.json': { version: 1, tasks: {}, quizzes: { one: {} } } });
+  await assert.rejects(openProgressStore(curriculum, known, clock), /quizzes\.one must be/);
+});
+
+test('a malformed attempt is dropped and reported, and the rest still load', async () => {
+  const { curriculum } = await setup({
+    'sample.progress.json': { version: 1, tasks: {}, quizzes: { one: { attempts: [attempt, { score: 'high' }] } } },
+  });
+  const store = await openProgressStore(curriculum, known, clock);
+  assert.deepEqual(store.read().quizzes.one?.attempts, [attempt]);
+  assert.deepEqual(store.dropped, ['quizzes.one.attempts[1]']);
+});
+
+test('addAttempt appends an attempt and saves it', async () => {
+  const { curriculum, real } = await setup();
+  const store = await openProgressStore(curriculum, known, clock);
+  await store.addAttempt('one', attempt);
+  const returned = await store.addAttempt('one', { ...attempt, score: 0.5, passed: false });
+  assert.equal(returned.quizzes.one?.attempts.length, 2);
+  assert.deepEqual((await readJson(real)).quizzes.one.attempts[0], attempt);
+});
+
+test('a failed attempt save leaves the state as it was', async t => {
+  if (process.getuid?.() === 0) return t.skip('root ignores directory permissions');
+  const { dir, curriculum } = await setup();
+  const store = await openProgressStore(curriculum, known, clock);
+  await chmod(dir, 0o555);
+  try {
+    await assert.rejects(store.addAttempt('one', attempt));
+    assert.deepEqual(store.read().quizzes, {});
+  } finally {
+    await chmod(dir, 0o755);
+  }
+});
