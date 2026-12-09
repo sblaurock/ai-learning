@@ -45,9 +45,15 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-/** Required chapters are numbered; optional ones aren't, since they have no order. @param {Chapter} chapter */
-function chapterNumber(chapter) {
-  return chapter.optional ? null : data.curriculum.chapters.filter(c => !c.optional).indexOf(chapter) + 1;
+/**
+ * Required chapters are numbered and optional ones lettered, so both sit in
+ * the same column while the letters say they're a separate, unordered set.
+ * @param {Chapter} chapter
+ */
+function chapterMarker(chapter) {
+  const group = data.curriculum.chapters.filter(c => Boolean(c.optional) === Boolean(chapter.optional));
+  const index = group.indexOf(chapter);
+  return chapter.optional ? String.fromCharCode(65 + index) : String(index + 1);
 }
 
 /** @param {number} done @param {number} total @param {string} what */
@@ -149,13 +155,13 @@ function masthead() {
 function chapterLink(chapter) {
   const stats = chapterStats(data.progress, chapter);
   const current = chapter.id === ui.chapterId;
-  const number = chapterNumber(chapter);
+  const marker = chapterMarker(chapter);
   return h('li', {},
     h('a', {
       href: `#${chapter.id}`, 'data-focus-key': `chapter:${chapter.id}`,
       class: current ? 'chapter-link current' : 'chapter-link', 'aria-current': current ? 'page' : undefined,
     },
-    h('span', { class: 'chapter-number' }, number ? String(number) : ''),
+    h('span', { class: 'chapter-number' }, marker),
     h('span', { class: 'chapter-name' }, chapter.title),
     statusMark(stats.tasksDone, stats.tasksTotal),
     srOnly(`, ${stats.sectionsDone} of ${stats.sectionsTotal} sections done`)));
@@ -260,13 +266,13 @@ function sectionView(chapter, section, next) {
 function chapterView(chapter) {
   const stats = chapterStats(data.progress, chapter);
   const next = firstUnfinishedTask(data.progress, chapter);
-  const number = chapterNumber(chapter);
+  const marker = chapterMarker(chapter);
   const status = stats.done
     ? `All ${stats.sectionsTotal} sections done`
     : `${stats.sectionsDone} of ${stats.sectionsTotal} sections done`;
   return h('main', { class: 'chapter' },
     h('header', { class: 'chapter-header' },
-      h('p', { class: 'eyebrow' }, number ? `Chapter ${number}` : 'Optional chapter'),
+      h('p', { class: 'eyebrow' }, chapter.optional ? `Optional chapter ${marker}` : `Chapter ${marker}`),
       h('h2', {}, chapter.title),
       chapter.summary && h('p', { class: 'lede' }, chapter.summary),
       h('div', { class: 'chapter-progress' },

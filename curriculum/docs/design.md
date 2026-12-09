@@ -183,8 +183,8 @@ authentication, so it must not be reachable from the local network.
 
 ## The page
 
-- **Layout:** a sidebar lists every chapter with a status mark, with
-  optional chapters under their own heading and the date the content was last
+- **Layout:** a sidebar lists every chapter with a status mark: required
+  chapters numbered, optional ones lettered under their own heading and the date the content was last
   checked at the foot. The main pane shows one chapter. The open chapter is in
   the URL hash (`#models`), so a reload keeps the place without storing
   anything. The curriculum's intro sits behind a (?) beside the title, in a
