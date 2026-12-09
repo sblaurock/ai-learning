@@ -1958,6 +1958,829 @@
           "modelAnswer": "Each request's trace has its usage: uncached input, cache writes, cache reads and output tokens. I'd price each of those at the model's own rate (cache writes cost more than input, cache reads far less) and add up every request in the run, including the sub-agents' and the compaction summaries, which in a setup like pi's don't show up in the main session's totals. Averaging that over a sample of runs and multiplying by 50,000 gives the daily figure. The step I'd try on a smaller model is file search, the scout sub-agent, since it's narrow and mostly reading. But I'd count turns, not just token price, because a cheaper model that takes three times the turns can cost more. To show it didn't get worse, I'd run the same eval tasks with real prompts on both models and compare pass rates and cost, not judge from a few runs by eye. Before switching I'd also try a lower effort setting, stream replies and log time to first token, and send anything that can wait, like grading traces, through the Batch API at half price."
         }
       ]
+    },
+    "harness-engineering": {
+      "draw": {
+        "choice": 15,
+        "free": 1
+      },
+      "questions": [
+        {
+          "id": "prompt-altitude",
+          "type": "choice",
+          "prompt": "Your support agent's system prompt has grown into dozens of if-then rules, one per edge case a reviewer reported, and it still breaks on cases nobody listed. What does Anthropic's context-engineering post recommend?",
+          "options": [
+            "Keep adding a rule for each new case, since explicit rules are the only way to make a model's behaviour predictable",
+            "Cut it to one line of broad guidance such as \"follow company policy\", since a capable model can infer the rest by itself",
+            "Rewrite it as heuristics specific enough to guide behaviour, and swap the edge-case list for a few diverse, canonical examples",
+            "Move the rules into a vector index and retrieve only the ones whose embeddings match each incoming ticket's text"
+          ],
+          "answer": 2,
+          "explanation": "The post describes two failure modes for system prompts: brittle hardcoded if-else logic, which grows fragile and costly to maintain, and vague high-level guidance that gives no concrete signals or falsely assumes shared context. The right altitude sits between them: specific enough to guide behaviour, flexible enough to give the model strong heuristics. For examples, it advises against stuffing in a laundry list of edge cases and recommends a curated set of diverse, canonical examples instead. A rules index isn't something the post suggests; its advice is to start from a minimal prompt on the best model and add instructions and examples for the failure modes that testing finds.",
+          "covers": [
+            "harness-engineering/context-and-tools/context-engineering"
+          ]
+        },
+        {
+          "id": "compaction-prompt-recall-first",
+          "type": "choice",
+          "prompt": "You're writing the summarisation prompt your harness uses for compaction. How does Anthropic's context-engineering post suggest tuning it?",
+          "options": [
+            "Tune it on short, simple traces first, where it's easy to check by eye that every summary kept the important facts",
+            "Start with an aggressive summary and add details back whenever a later turn turns out to need something it dropped",
+            "Ask for a fixed-length summary, so that every compaction frees the same amount of room for the turns that follow",
+            "Tune it on complex agent traces: first make it keep everything relevant, then trim the superfluous, like old tool results"
+          ],
+          "answer": 3,
+          "explanation": "The art of compaction is choosing what to keep: overly aggressive compaction can lose subtle context whose importance only shows up later. So the post recommends tuning the prompt on complex agent traces, maximising recall first so it captures every relevant piece of information, then improving precision by cutting superfluous content. Raw tool results deep in the history are the easiest thing to drop, which is why the post calls tool result clearing one of the safest, lightest-touch forms of compaction. Starting aggressive gets the order backwards, simple traces won't show what gets lost, and a fixed length says nothing about what is kept.",
+          "covers": [
+            "harness-engineering/context-and-tools/context-engineering"
+          ]
+        },
+        {
+          "id": "search-tools-over-index",
+          "type": "choice",
+          "prompt": "A customer wants an agent over their internal docs, which several teams edit every day and which people refer to by file names, ticket IDs and exact error strings. Why might you give the agent search tools such as grep and glob instead of building an embeddings index?",
+          "options": [
+            "Search tools return results faster than an index lookup, so the agent spends less wall-clock time on each question",
+            "The agent searches the live files when it needs them, so nothing goes stale between re-indexes, and exact strings match",
+            "Embeddings can't represent technical text such as error messages, so an index over these docs would return nothing useful",
+            "Search tools keep the context window empty until the final answer, since grep results never enter the model's context"
+          ],
+          "answer": 1,
+          "explanation": "Claude Code loads CLAUDE.md up front and uses glob and grep to pull in files just in time, which the context-engineering post says bypasses the problem of stale indexing; folder names, file names and timestamps also give the agent signals as it explores. The trade-off runs the other way on speed: runtime exploration is slower than retrieving pre-computed data, and it needs good tools and heuristics so the agent doesn't waste context on dead ends. Grep results do land in context. Embeddings aren't useless for technical text, but the Contextual Retrieval post shows they can miss exact matches like \"TS-999\", which is why it adds keyword search when you do build an index.",
+          "covers": [
+            "harness-engineering/context-and-tools/context-engineering",
+            "harness-engineering/context-and-tools/retrieval"
+          ]
+        },
+        {
+          "id": "tools-for-workflows-not-endpoints",
+          "type": "choice",
+          "prompt": "Your MCP server for a ticketing system wraps the REST API one-to-one: list_tickets, get_ticket and list_comments. To find the tickets about a billing bug, the agent pages through hundreds of them. What does Anthropic's tool-writing post recommend?",
+          "options": [
+            "Replace them with a few tools shaped around the task, such as a search_tickets that returns only matching tickets",
+            "Add a page_size parameter to list_tickets, so the agent can fetch more tickets per call and finish in fewer turns",
+            "Keep the one-to-one tools, which give the agent the most flexibility, and add a system prompt that explains the API",
+            "Add more endpoint wrappers, such as list_tags and list_customers, so the agent can cross-reference everything it reads"
+          ],
+          "answer": 0,
+          "explanation": "The post calls tools that merely wrap existing API endpoints a common error. Agents have limited context, so a tool that returns everything and leaves the agent to read it token by token is brute-force search, like finding a contact by reading the address book from the first page. It recommends a few thoughtful tools for high-impact workflows, such as search_contacts instead of list_contacts, or a get_customer_context that compiles what's relevant in one call. Bigger pages only feed more irrelevant tickets into context, and more overlapping tools give the agent more ambiguous choices about which to use.",
+          "covers": [
+            "harness-engineering/context-and-tools/writing-tools",
+            "harness-engineering/build/mcp-server"
+          ]
+        },
+        {
+          "id": "meaningful-identifiers",
+          "type": "choice",
+          "prompt": "Your get_customer tool returns uuid, avatar_256px_url and mime_type alongside the customer's name and plan. The agent sometimes passes a made-up ID to the next tool. What change does the tool-writing post point to?",
+          "options": [
+            "Return every field the API provides, since an agent that has the full record can't miss what the next call needs",
+            "Add a validate_id tool the agent must call before any tool that takes an ID, so invented IDs are caught early",
+            "Put a strict UUID pattern in the input schema, so a call with a malformed ID fails and the agent has to retry it",
+            "Return the fields that inform the next step, swap UUIDs for names or simple IDs, and offer a detailed mode with IDs"
+          ],
+          "answer": 3,
+          "explanation": "The post advises returning only high-signal information and dropping low-level technical identifiers like uuid, 256px_image_url and mime_type in favour of fields like name and image_url. Resolving arbitrary UUIDs to meaningful language, or even a 0-indexed scheme, significantly improved Claude's precision in retrieval tasks by reducing hallucinations. When downstream calls really need the IDs, a response_format parameter lets the agent ask for a \"detailed\" response that includes them and use \"concise\" otherwise. A schema pattern or a validation tool only rejects a bad ID after the agent has invented it, and a well-formed invented UUID would pass the pattern anyway.",
+          "covers": [
+            "harness-engineering/context-and-tools/writing-tools",
+            "harness-engineering/build/mcp-server"
+          ]
+        },
+        {
+          "id": "read-the-tool-metrics",
+          "type": "choice",
+          "prompt": "In your tool eval, the transcripts show the agent calling search_logs again and again with near-identical queries for a single task. How does Anthropic's tool-writing post read this pattern?",
+          "options": [
+            "The tool descriptions are unclear, so they need better wording and examples of correctly formatted inputs",
+            "The pagination or token-limit parameters likely need rightsizing, so that each call returns a useful amount",
+            "The task prompts are too vague, so the eval should spell out which tool to call at each step of every task",
+            "The model needs more reasoning, so the eval should be rerun with interleaved thinking turned on for each call"
+          ],
+          "answer": 1,
+          "explanation": "The post suggests collecting runtime, number of tool calls, token use and tool errors as well as accuracy, and reading the patterns: lots of redundant tool calls suggest rightsizing pagination or token-limit parameters, while lots of invalid-parameter errors suggest the tool needs clearer descriptions or better examples. Spelling out the expected tool sequence overfits the eval to one strategy, which the post warns against since there can be several valid paths. Interleaved thinking helps you see why the agent calls a tool, but it doesn't fix a tool that returns the wrong amount.",
+          "covers": [
+            "harness-engineering/context-and-tools/writing-tools"
+          ]
+        },
+        {
+          "id": "bundle-rarely-used-instructions",
+          "type": "choice",
+          "prompt": "Your custom skill's SKILL.md has grown to thousands of lines, most of them a procedure needed only for one rare kind of request. Following the Agent Skills post, what should you do?",
+          "options": [
+            "Shorten the skill's description, since the description is the part that loads into every session and costs tokens",
+            "Split it into several skills with near-identical descriptions, so that each one loads a smaller SKILL.md file",
+            "Move the rare procedure into its own file in the skill folder, and reference that file by name from SKILL.md",
+            "Paste the procedure into CLAUDE.md instead, so the agent always has it in context and never has to load it"
+          ],
+          "answer": 2,
+          "explanation": "Skills use progressive disclosure. Only each skill's name and description sit in the system prompt at startup; the body of SKILL.md loads when Claude decides the skill is relevant; and further bundled files, like the PDF skill's forms.md, load only when needed. The post advises splitting an unwieldy SKILL.md into separate referenced files, keeping mutually exclusive or rarely used paths apart to cut token use. The description is already the small part, and it's what Claude uses to decide whether to trigger the skill, so trimming it risks the skill never firing. Near-identical descriptions make that choice ambiguous, and CLAUDE.md loads every time, the opposite of on demand.",
+          "covers": [
+            "harness-engineering/context-and-tools/skills-and-code-execution",
+            "harness-engineering/build/skill-and-hook"
+          ]
+        },
+        {
+          "id": "keep-data-out-of-context",
+          "type": "choice",
+          "prompt": "Your agent copies a two-hour meeting transcript from Google Drive into a Salesforce record using direct MCP tool calls. Why does the code-execution-with-MCP post suggest having it write code against the servers instead?",
+          "options": [
+            "The transcript enters context when it's read and again when it's written as an argument; code moves it in the sandbox",
+            "Direct tool calls can't carry long text arguments, so the Salesforce call would cut the transcript off partway through",
+            "Code execution lets prompt caching store the transcript, so the second pass through the model costs much less",
+            "Code lets a subagent summarise the transcript first, so only a short version passes through the main agent's context"
+          ],
+          "answer": 0,
+          "explanation": "With direct tool calls every intermediate result passes through the model: the transcript is loaded into context by getDocument, then written out again in full as the updateRecord argument, which the post estimates could mean an extra 50,000 tokens for a two-hour meeting; larger documents can exceed the window, and copying data between calls invites mistakes. With the servers presented as code APIs, the agent writes a few lines that pass the transcript from one call to the next inside the execution environment, so only what it logs reaches the model. Summarising would change the data being stored, and caching doesn't spare the model from writing the transcript out.",
+          "covers": [
+            "harness-engineering/context-and-tools/skills-and-code-execution"
+          ]
+        },
+        {
+          "id": "knowledge-base-fits-the-prompt",
+          "type": "choice",
+          "prompt": "A client's entire product manual is about 150,000 tokens, comfortably inside the model's context window, and they want an assistant that answers questions about it. What does the Contextual Retrieval post suggest first?",
+          "options": [
+            "Build contextual embeddings with BM25 and reranking, since that combination had the lowest failure rate",
+            "Chunk the manual into pieces of a few hundred tokens and pass the top 20 chunks for each question",
+            "Fine-tune a smaller model on the manual, so the knowledge lives in its weights rather than the prompt",
+            "Put the whole manual in the prompt and use prompt caching, skipping retrieval and its index altogether"
+          ],
+          "answer": 3,
+          "explanation": "The post's note on longer prompts says the simplest solution is sometimes the best: a knowledge base under about 200,000 tokens can go straight into the prompt with no RAG, and prompt caching makes that faster and cheaper because the same prefix isn't reprocessed on each call. Contextual Retrieval, BM25 and reranking are for knowledge bases that grow beyond that. Chunking a manual that fits whole only adds a way to miss the right passage, and fine-tuning isn't covered by the post at all.",
+          "covers": [
+            "harness-engineering/context-and-tools/retrieval"
+          ]
+        },
+        {
+          "id": "keyword-search-for-identifiers",
+          "type": "choice",
+          "prompt": "Your support assistant's embeddings index handles most questions well, but for \"What does error TS-999 mean?\" it returns pages about error codes in general and misses the TS-999 page. What does the Contextual Retrieval post recommend?",
+          "options": [
+            "Switch to a larger embedding model, since a better model encodes rare identifiers more precisely than a small one",
+            "Pass more chunks to the model, raising top-K from 20 to 100 so the exact page is likelier to be among them",
+            "Add BM25 keyword search alongside the embeddings, and merge the two lists of results with rank fusion",
+            "Rewrite each query with the model before embedding it, so the identifier is expanded into a fuller description"
+          ],
+          "answer": 2,
+          "explanation": "Embeddings capture meaning but can miss exact matches; BM25 ranks by lexical matches and is particularly effective for unique identifiers and technical terms. The post uses this very example and recommends running both, BM25 for exact matches and embeddings for semantic similarity, then combining and deduplicating the results with rank fusion. Its results back it: embeddings plus BM25 beat embeddings alone. More chunks can distract the model, and the post found 20 the best of the counts it tried; query rewriting isn't part of its method.",
+          "covers": [
+            "harness-engineering/context-and-tools/retrieval"
+          ]
+        },
+        {
+          "id": "situate-each-chunk",
+          "type": "choice",
+          "prompt": "A chunk from an SEC filing reads \"The company's revenue grew by 3% over the previous quarter.\" Questions about ACME's Q2 2023 revenue rarely retrieve it. What does Contextual Retrieval do about this?",
+          "options": [
+            "Have a model write a short context for each chunk from the whole document, and prepend it before indexing",
+            "Attach the same generic summary of the whole filing to every chunk taken from it, before indexing",
+            "Make the chunks several times larger, so each one is likely to include the company name and the period",
+            "Embed a hypothetical answer to each question, and search for the chunks that resemble that answer instead"
+          ],
+          "answer": 0,
+          "explanation": "Contextual Retrieval prepends chunk-specific explanatory context, such as \"This chunk is from an SEC filing on ACME corp's performance in Q2 2023...\", generated by Claude from the whole document, before both embedding the chunk and adding it to the BM25 index. Prompt caching keeps this cheap: the document is cached once and reused for each of its chunks. The post says it tried adding generic document summaries to chunks and saw very limited gains, and names hypothetical document embedding as a different approach from its own. Chunk size is a separate consideration, not the fix it proposes.",
+          "covers": [
+            "harness-engineering/context-and-tools/retrieval"
+          ]
+        },
+        {
+          "id": "retrieval-or-model-in-trace",
+          "type": "choice",
+          "prompt": "Your docs assistant gave a wrong answer, and its trace logs the question, the chunks retrieved for it and the model's reply. What in the trace tells you retrieval, not the model, caused the mistake?",
+          "options": [
+            "The reply sounds confident although it's wrong, which shows the model had nothing relevant to ground it on",
+            "The chunks the model received don't hold the facts the answer needs, so it never had the right information",
+            "The chunks contain the answer but the reply contradicts them, which shows the index ranked them badly",
+            "The reply quotes one retrieved chunk word for word, which shows it leaned on retrieval instead of reasoning"
+          ],
+          "answer": 1,
+          "explanation": "The Contextual Retrieval post measures retrieval on its own: it scores the share of relevant chunks that fail to appear in the top 20, because a chunk that never reaches the prompt can't be used. So the check is whether the needed facts are in what was retrieved. If they are and the reply still contradicts them, retrieval did its job and the problem lies in the model or the prompt, the generation step the post says to run evals on. Confidence and quoting tell you nothing about which stage failed.",
+          "covers": [
+            "harness-engineering/context-and-tools/retrieval"
+          ]
+        },
+        {
+          "id": "feature-list-starts-failing",
+          "type": "choice",
+          "prompt": "Your long-running coding agent, given \"build a clone of claude.ai\", builds a few features, and then a later session looks around and declares the project done. What did Anthropic's harness for long-running agents add to stop this?",
+          "options": [
+            "A system prompt instruction telling every session to keep on working until the app matches claude.ai in every respect",
+            "A loop around the agent that starts a new session with the same prompt whenever the previous one says it has finished",
+            "A first session that writes a full feature list, every feature marked failing, which later sessions may only flip to passing",
+            "Automatic compaction in place of separate sessions, so that one long-lived agent remembers how much of the app is left"
+          ],
+          "answer": 2,
+          "explanation": "The initializer agent expanded the prompt into a JSON file of over 200 end-to-end features, all marked \"passes\": false, so later sessions had a clear outline of what full functionality looked like. Coding agents could only change the passes field, with strongly worded instructions against removing or editing tests, and JSON was chosen because the model is less likely to overwrite it inappropriately than Markdown. A vague instruction doesn't say what done is, a restart loop would meet the same premature verdict, and the post found compaction wasn't sufficient: it doesn't always pass perfectly clear instructions to the next agent.",
+          "covers": [
+            "harness-engineering/long-running/effective-harnesses"
+          ]
+        },
+        {
+          "id": "check-the-app-before-building",
+          "type": "choice",
+          "prompt": "In Anthropic's long-running harness, each coding session starts the dev server with init.sh and runs a basic end-to-end test before touching the next feature. Why?",
+          "options": [
+            "To warm up the server's caches, so the timings in the new feature's end-to-end tests come out realistic",
+            "To confirm the environment matches the first git commit, since each session may run on a different machine",
+            "To give the model a fresh screenshot of the app, since a new session starts with no image of the interface",
+            "To catch an app left broken by an earlier session, since building a new feature on top would make it worse"
+          ],
+          "answer": 3,
+          "explanation": "Each session starts with no memory, so it gets its bearings: pwd, the progress file, the git log and the feature list, then init.sh and a quick test, such as starting a chat and getting a reply. The post says this let Claude spot an app left in a broken state and fix existing bugs first; had it gone straight to a new feature, it would likely have made the problem worse. The init.sh script also saves each session from working out how to run and test the app. The other options aren't reasons the post gives.",
+          "covers": [
+            "harness-engineering/long-running/effective-harnesses"
+          ]
+        },
+        {
+          "id": "test-like-a-user",
+          "type": "choice",
+          "prompt": "Your agent marks features as done once its unit tests and some curl calls against the dev server pass, yet the features often fail when you click through the app. What made the biggest difference in Anthropic's long-running harness?",
+          "options": [
+            "Prompting it to test with browser automation, checking each feature end to end the way a user would",
+            "Requiring unit test coverage above a set threshold before a feature can be marked as passing in the list",
+            "Having a second session re-run the same unit tests and curl calls, to confirm what the first one found",
+            "Asking it to reread its diff and explain why each change completes the feature before it marks it done"
+          ],
+          "answer": 0,
+          "explanation": "Without explicit prompting, Claude made changes and even tested them with unit tests or curl, but failed to recognise that a feature didn't work end to end. Once told to use browser automation (the Puppeteer MCP server) and test as a human user would, it found and fixed bugs that weren't obvious from the code. The post also notes the limits: Claude couldn't see browser-native alert modals that way, so features relying on them were buggier. Coverage thresholds, re-running the same checks or rereading the diff all stay at the level that missed the bugs.",
+          "covers": [
+            "harness-engineering/long-running/effective-harnesses"
+          ]
+        },
+        {
+          "id": "separate-the-evaluator",
+          "type": "choice",
+          "prompt": "When your agent grades its own frontend designs, it praises work that a human would call mediocre. What did Anthropic's harness design post find works better?",
+          "options": [
+            "Ask the same agent to grade itself against a stricter rubric, since a clear rubric is what removes the leniency",
+            "Have a separate evaluator agent do the grading, tune it to be skeptical, and feed its critique back to the generator",
+            "Raise the generator's reasoning effort, since more careful generation leaves less mediocre work to be graded",
+            "Grade with a model from another family, since a model is only ever lenient towards outputs written by itself"
+          ],
+          "answer": 1,
+          "explanation": "Agents reliably skew positive when grading their own work, most of all on subjective tasks with no binary test. Separating the agent doing the work from the agent judging it is a strong lever: the evaluator is still an LLM inclined to be generous, but tuning a standalone evaluator to be skeptical proved far more tractable than making a generator critical of its own work, and its feedback gives the generator something concrete to iterate against. Grading criteria help, and the post gave them to both agents, but what it credits with fixing the leniency is the separation. The post doesn't test models from other families.",
+          "covers": [
+            "harness-engineering/long-running/harness-design"
+          ]
+        },
+        {
+          "id": "reset-or-compact",
+          "type": "choice",
+          "prompt": "As its context fills, your agent starts wrapping up work early, and automatic compaction doesn't stop it. What did Anthropic's harness design post do about this \"context anxiety\", and what did it cost?",
+          "options": [
+            "Raised the compaction threshold so summaries happen less often, at the cost of more tokens on every request",
+            "Told the agent how much context it had left on each turn, at the cost of a less stable prefix for caching",
+            "Split the build across parallel agents with smaller tasks, at the cost of merging their branches afterwards",
+            "Reset to a fresh agent with a structured handoff of state, at the cost of orchestration, tokens and latency"
+          ],
+          "answer": 3,
+          "explanation": "Compaction summarises earlier turns so the same agent carries on with a shorter history; it preserves continuity but gives no clean slate, so context anxiety can persist. A context reset clears the window and starts a fresh agent, with a handoff artifact carrying the previous agent's state and next steps, which must hold enough for the next agent to pick up cleanly. With Sonnet 4.5 this became essential, but it added orchestration complexity, token overhead and latency to each run. With Opus 4.5 the behaviour largely went away, and the author dropped resets in favour of the SDK's automatic compaction.",
+          "covers": [
+            "harness-engineering/long-running/harness-design"
+          ]
+        },
+        {
+          "id": "evaluator-at-capability-edge",
+          "type": "choice",
+          "prompt": "After moving to a stronger model, you're deciding whether to keep the QA evaluator agent in your build harness. What does the harness design post conclude?",
+          "options": [
+            "Keep it on every run, since a separate grader always catches problems a generator can't see in its own work",
+            "Drop it, since a stronger model checks its own work well enough that an outside grader only adds overhead",
+            "Keep it for tasks beyond what the model does reliably alone, since within that boundary it's mostly overhead",
+            "Replace it with a self-review at the end of each sprint, which keeps the check for a fraction of the cost"
+          ],
+          "answer": 2,
+          "explanation": "With Opus 4.5, the builds sat at the edge of what the generator could do solo, and the evaluator caught meaningful issues. With Opus 4.6 that boundary moved outward: tasks that used to need the check were now handled well, and for those the evaluator was unnecessary overhead, while for the parts still at the edge it gave real lift. Hence the post's conclusion that the evaluator is not a fixed yes-or-no decision; it is worth the cost when the task sits beyond what the current model does reliably solo. Even on 4.6 the QA agent still caught stubbed and display-only features, so dropping it outright loses that.",
+          "covers": [
+            "harness-engineering/long-running/harness-design"
+          ]
+        },
+        {
+          "id": "dedicated-tool-for-boundaries",
+          "type": "choice",
+          "prompt": "Your agent issues refunds by running curl against the payments API through its bash tool. You want a confirmation before each refund and an audit trail. What does the \"3 patterns\" article suggest?",
+          "options": [
+            "Match refund commands in the bash tool with a regex, then ask the user to confirm and log each one that matches",
+            "Promote refunds to a dedicated tool, whose typed arguments the harness can gate on confirmation, render and log",
+            "Add a rule to the system prompt telling the agent to ask the user before running any command that issues a refund",
+            "Turn on a classifier that reviews every bash command, so refunds are judged along with all the agent's actions"
+          ],
+          "answer": 1,
+          "explanation": "A bash tool gives the harness only a command string, the same shape for every action. Promoting an action to a dedicated tool gives the harness an action-specific hook with typed arguments it can intercept, gate, render or audit. The article names reversibility as a good criterion, hard-to-reverse external API calls as candidates for user confirmation, and structured arguments as what lets the harness log, trace and replay actions. A regex over command strings guesses at the action's shape, and a prompt rule only asks. A classifier like Claude Code's auto mode can reduce the need for dedicated tools, but the article says they still earn their place for high-stakes actions.",
+          "covers": [
+            "harness-engineering/long-running/three-patterns"
+          ]
+        },
+        {
+          "id": "one-model-per-session",
+          "type": "choice",
+          "prompt": "To save money, your harness sends the easier turns of a session to a cheaper model and the rest to the main one. The bill goes up. What does the \"3 patterns\" article say is happening, and what does it suggest?",
+          "options": [
+            "Caches are per model, so each switch throws away the cached prefix; give the cheap work to a subagent instead",
+            "The cheaper model takes more turns to finish, so route turns by task length rather than by how hard they look",
+            "Each switch resends the tool definitions uncached; move them into the system prompt so they're cached once",
+            "Cache writes cost more on smaller models; keep the cheap model's turns short so less is written to the cache"
+          ],
+          "answer": 0,
+          "explanation": "The Messages API is stateless, so every turn resends the system prompt, tools and history, and caching is what keeps that affordable: cached tokens cost 10% of base input. Caches are model-specific, so switching models mid-session breaks them, and each switch pays for the whole prefix again. The article's principle is not to change models during a session and, if you need a cheaper model, to use a subagent, which works in its own context. Its other cache principles are stable content first, updates appended as messages rather than edits to the prompt, and no adding or removing tools mid-session, since tools sit in the cached prefix.",
+          "covers": [
+            "harness-engineering/long-running/three-patterns"
+          ]
+        },
+        {
+          "id": "remove-one-piece-at-a-time",
+          "type": "choice",
+          "prompt": "A new model lands, and your multi-agent build harness feels heavy and slow. How do the harness design post and Marmelab's survey suggest simplifying it?",
+          "options": [
+            "Rebuild it from scratch around the new model, since parts designed for the old one can't be judged separately",
+            "Keep every component but move each agent to a cheaper model, since the new model needs less help anyway",
+            "Ask the new model which parts of the harness it no longer needs, since it knows its own abilities best",
+            "Remove one component at a time and compare results on fixed tasks, keeping only what still pulls its weight"
+          ],
+          "answer": 3,
+          "explanation": "Every harness component encodes an assumption about what the model can't do alone, and those assumptions go stale as models improve. The harness design author's first attempt cut the harness back radically and couldn't match the original's results, and it became hard to tell which pieces were load-bearing; he switched to removing one component at a time and reviewing the impact. Marmelab gives the same recipe for evals: keep the model fixed, change one part of the harness at a time, and remove each part in turn to see which ones pull their weight. The \"3 patterns\" article puts the question as: what can I stop doing?",
+          "covers": [
+            "harness-engineering/long-running/harness-design",
+            "harness-engineering/long-running/three-patterns",
+            "harness-engineering/wider-view/marmelab"
+          ]
+        },
+        {
+          "id": "feedforward-needs-feedback",
+          "type": "choice",
+          "prompt": "Your team's agent works from a detailed AGENTS.md of coding conventions, but nothing it runs checks its output: no linters, no tests, no review step. In Böckeler's terms, what should you expect?",
+          "options": [
+            "An agent that keeps repeating the same mistakes, because nothing tells it in advance what good work looks like",
+            "An agent that follows the conventions well, since guides are what raise the odds of a good first attempt",
+            "An agent that encodes the rules but never finds out whether the work it produced actually met them",
+            "An agent that ignores the conventions, since rules without any sensors get dropped from the agent's context"
+          ],
+          "answer": 2,
+          "explanation": "Böckeler splits a harness into guides, feedforward controls that steer the agent before it acts, and sensors, feedback controls that observe after it acts and help it self-correct. On their own each fails differently: feedback only gives an agent that keeps repeating the same mistakes, feedforward only gives one that encodes rules but never finds out whether they worked. This team has only guides, so the second applies; repeating mistakes is the opposite case, sensors with no guides. Guides do raise the odds of a good first attempt, but nothing catches the attempts that miss.",
+          "covers": [
+            "harness-engineering/wider-view/bockeler"
+          ]
+        },
+        {
+          "id": "lint-errors-carry-the-fix",
+          "type": "choice",
+          "prompt": "You add a custom lint rule that stops UI code importing the database layer directly. What should its error message say, going by Böckeler and the OpenAI team?",
+          "options": [
+            "Just the rule's ID and the file location, so the message stays short and uses little of the agent's context",
+            "How to fix it, such as which layer or interface to go through instead, so the agent can correct itself",
+            "A link to the architecture document, so the agent reads the full background before it changes anything",
+            "A warning that the change will be rejected in review, so the agent treats the rule as a high priority"
+          ],
+          "answer": 1,
+          "explanation": "Böckeler says sensors are particularly powerful when their signals are optimised for an LLM, such as custom linter messages that include instructions for the self-correction: \"a positive kind of prompt injection.\" OpenAI does exactly this: because their lints are custom, they write the error messages to inject remediation instructions into the agent's context. A bare rule ID leaves the agent guessing, a link sends it off to read rather than fix, and a warning about review gives it nothing to act on.",
+          "covers": [
+            "harness-engineering/wider-view/bockeler",
+            "harness-engineering/wider-view/openai"
+          ]
+        },
+        {
+          "id": "agents-md-as-map",
+          "type": "choice",
+          "prompt": "Your AGENTS.md has grown past a thousand lines, and the agent keeps missing key constraints in it. What did the OpenAI team do when their single big instruction file failed?",
+          "options": [
+            "Cut it to about 100 lines that map into a docs/ directory, with checks that keep those docs up to date",
+            "Split it into one AGENTS.md per directory, so each part of the codebase carries its own complete instructions",
+            "Kept it whole but put the most important rules first, since the model weighs the top of a file most heavily",
+            "Moved it into the system prompt, so the instructions stay in context and can't be crowded out by tool output"
+          ],
+          "answer": 0,
+          "explanation": "OpenAI names four ways the big file failed: it crowds out the task and the code, when everything is important nothing is, it rots into a graveyard of stale rules, and a single blob can't be checked mechanically. They made a roughly 100-line AGENTS.md a table of contents pointing into a structured docs/ directory as the system of record, so agents start from a small entry point and are taught where to look next. Linters and CI check that the knowledge base is current and cross-linked, and a recurring doc-gardening agent opens fix-up PRs for stale docs. The other options keep the volume, which was the problem.",
+          "covers": [
+            "harness-engineering/wider-view/openai"
+          ]
+        },
+        {
+          "id": "merge-gates-follow-throughput",
+          "type": "choice",
+          "prompt": "A small team whose agents open a handful of PRs a week wants to copy OpenAI's minimal blocking merge gates, re-running flaky tests rather than blocking. What do the OpenAI post and Marmelab's survey say?",
+          "options": [
+            "Copy it, since agent-written code is checked by agent reviewers, which makes blocking gates redundant",
+            "Don't copy it, since it pays off only when agent throughput far exceeds the attention humans have",
+            "Copy it only for tests, since flakes are noise but lint and type errors must always block a merge",
+            "Don't copy it, since agent code always needs stricter gates than human code, whatever the volume"
+          ],
+          "answer": 1,
+          "explanation": "OpenAI runs with minimal blocking gates because agent throughput far exceeds human attention, so corrections are cheap and waiting is expensive, and they say plainly that this would be irresponsible in a low-throughput environment. Marmelab files it among the findings that depend on volume: a bad merge costs one more PR to fix while a blocked queue costs everyone, but the right answer depends on how much you ship. A handful of PRs a week isn't that situation. Neither source says agent code needs stricter gates whatever the volume, or draws a line between kinds of check.",
+          "covers": [
+            "harness-engineering/wider-view/openai",
+            "harness-engineering/wider-view/marmelab"
+          ]
+        },
+        {
+          "id": "review-research-and-plans",
+          "type": "choice",
+          "prompt": "Your team uses a research, plan, implement workflow with a coding agent. With limited review time, where does HumanLayer say human attention pays off most?",
+          "options": [
+            "On the final code, since that's what ships and the only place where a bug can actually reach users",
+            "On the tests, since passing tests prove the code works and make the rest of the review unnecessary",
+            "On the research and the plan, since one wrong line there can become hundreds or thousands of bad lines",
+            "On the initial prompt, since a precise enough prompt lets the research and plans go unreviewed"
+          ],
+          "answer": 2,
+          "explanation": "HumanLayer's point on leverage: a bad line of code is one bad line, a bad line of a plan can lead to hundreds of bad lines, and a bad line of research, a misunderstanding of how the codebase works or where things live, can lead to thousands. So put human review on the research and the plans. Their BAML example shows why: the first research doc wrongly concluded the bug was invalid, and the author threw it out and reran it with more steering. He still reads tests carefully, but the specs became the source of truth, and he stresses there's no magic prompt: you have to stay engaged.",
+          "covers": [
+            "harness-engineering/wider-view/humanlayer"
+          ]
+        },
+        {
+          "id": "compact-before-it-fills",
+          "type": "choice",
+          "prompt": "Partway through implementing a plan, your session's context is over 80% full and the agent has started going in circles. What does HumanLayer's \"frequent intentional compaction\" suggest?",
+          "options": [
+            "Let automatic compaction run when the window fills, since it summarises the session without you stepping in",
+            "Start again with the original prompt plus \"don't use approach ABC\", since the old context is the problem",
+            "Spawn a subagent to finish the remaining phases, since its fresh window has room for the rest of the work",
+            "Write the progress back into the plan file and continue in a fresh context, keeping usage around 40 to 60%"
+          ],
+          "answer": 3,
+          "explanation": "HumanLayer designs the whole workflow around context management, keeping utilisation in the 40 to 60% range. Research, plan and implement each produce a written artifact, and for complex work they compact the current status back into the plan file after each implementation phase is verified, so the next context starts from a small, correct summary. Restarting with extra steering in the prompt is the post's \"slightly smarter\" version of the naive approach. Subagents, in its account, are for context control, mainly searching and summarising so the parent's window stays clean, not for taking over the implementation.",
+          "covers": [
+            "harness-engineering/wider-view/humanlayer"
+          ]
+        },
+        {
+          "id": "test-guards-both-ways",
+          "type": "choice",
+          "prompt": "You've written a PreToolUse hook that blocks destructive shell commands, with tests listing the commands it must block. Why does Marmelab say that test suite isn't enough?",
+          "options": [
+            "It also needs cases that must be allowed, or tightening always looks safe and loosening goes unnoticed",
+            "Hook tests should run through the LLM, since a guard only matters for the commands the model really produces",
+            "It needs a test for every possible command, since a regular expression can't be trusted with variants",
+            "Hooks can't be unit-tested reliably, so the guard should be checked by reading session transcripts"
+          ],
+          "answer": 0,
+          "explanation": "A guard can fail by letting through what it should stop or by stopping what it should allow, so Marmelab says to test each rule both ways. With only must-block cases, tightening the guard is always safe and loosening it is invisible, so the harness drifts towards blocking everything and strangling the agent. Their example files cases that must be blocked and cases that must be allowed, such as rm -rf /tmp/scratch-dir allowed and rm -rf / blocked, and a runner replays every case against the real script. Such tests are code, not LLM calls: Marmelab separates tests, which show a script works, from evals, which show the harness helps.",
+          "covers": [
+            "harness-engineering/wider-view/marmelab",
+            "harness-engineering/build/skill-and-hook"
+          ]
+        },
+        {
+          "id": "prose-rules-need-guards",
+          "type": "choice",
+          "prompt": "Your CLAUDE.md says \"Never run rm -rf on the project root.\" Going by Marmelab's survey, how should you make that rule hold?",
+          "options": [
+            "Repeat it in capitals in each skill as well, since rules seen more often in context are followed more reliably",
+            "Enforce it with an executable guard, such as a hook script, and run the same check in CI as well",
+            "Rephrase it as a recipe for what to do instead, since agents tend to ignore prohibitions written in prose",
+            "Move it to the top of CLAUDE.md, since rules near the start of the file get the most attention from the model"
+          ],
+          "answer": 1,
+          "explanation": "Across 481 public CLAUDE.md files, researchers found written security rules had a real effect only rarely; rules in prose are almost never enforced. Marmelab's advice is executable guards, such as git hooks, linter rules or scripts, run on the machine running the harness and in CI, since not every developer uses the same harness. A script also catches variants a prose rule can't: the guard they cite refuses rm --recursive --force /, rm / --recursive --force and rm -rf /; echo done. Repeating, moving or rewording the rule leaves it as prose.",
+          "covers": [
+            "harness-engineering/wider-view/marmelab",
+            "harness-engineering/build/skill-and-hook"
+          ]
+        },
+        {
+          "id": "harness-from-observed-failures",
+          "type": "choice",
+          "prompt": "Before the agent has done any work on the repo, a teammate proposes generating a detailed context file with the agent and installing a pack of popular skills and subagents. What does Marmelab's survey advise?",
+          "options": [
+            "Go ahead, since a rich harness from day one means the agent never meets the failures it's designed to prevent",
+            "Go ahead, but have a second agent review the generated file, since agent-written context just needs a check",
+            "Hold off, and add guidance in response to failures seen in real sessions, checking each change with an eval",
+            "Hold off, since harness pieces add latency and cost, so add them once the project has grown large enough"
+          ],
+          "answer": 2,
+          "explanation": "Marmelab argues a harness should be built in reaction to agent failures, not on assumptions that the agent can't do something, and that past sessions are the best source: if you had to correct the agent, that's a candidate rule. Instructions aren't free: in the ETH Zurich study it cites, machine-generated context files lowered task success compared with no context file and raised inference cost, while human-written ones helped a little. Change one thing at a time and check with an eval that it helped. Project size isn't the trigger; an observed failure is.",
+          "covers": [
+            "harness-engineering/wider-view/marmelab"
+          ]
+        },
+        {
+          "id": "reviewer-agent-not-free",
+          "type": "choice",
+          "prompt": "Your coding agent's PRs sometimes have bugs, and someone suggests adding a reviewer agent to every run. What do the harness design post and Marmelab's survey together suggest?",
+          "options": [
+            "Add it, since separating the work from the judging is the one change both sources agree reliably helps",
+            "Skip it, since the evidence shows a single agent always beats a team, so spend on a bigger model",
+            "Add it once four or more agents are in the pipeline, since review pays off only in long handoff chains",
+            "Test it on your own tasks before adding it, since the evidence on reviewer agents points both ways"
+          ],
+          "answer": 3,
+          "explanation": "Anthropic found a separate, skeptical evaluator a strong lever, but also that it's worth the cost only when the task sits beyond what the model does reliably solo. Marmelab reports an ablation (NLAH) in which adding a reviewer agent lowered the success rate, and a four-role team barely beating the best single agent, while noting that its own reviewer role often helps. So neither always nor never holds: measure it on your tasks. Marmelab also cites Microsoft finding that problems needing more than four handoffs almost always failed, which argues against long chains, not for them.",
+          "covers": [
+            "harness-engineering/long-running/harness-design",
+            "harness-engineering/wider-view/marmelab"
+          ]
+        },
+        {
+          "id": "state-in-files-not-the-wipe",
+          "type": "choice",
+          "prompt": "Anthropic's long-running harnesses reset the context between sessions; Marmelab calls the fresh-context loop unproven. What do the sources agree does the real work?",
+          "options": [
+            "The wipe itself, since a clean window clears out the stale tool output that leads a long session off course",
+            "Writing the work down in files, such as progress notes, feature lists and git history, for the next context",
+            "The loop that restarts the agent, since re-running the same prompt enough times eventually finishes a task",
+            "Automatic compaction, since a good enough summary carries everything that the next session needs to go on"
+          ],
+          "answer": 1,
+          "explanation": "Marmelab says looping works, at OpenAI's scale, but the fresh-context variant rests on one uncontrolled run, and what helps isn't the wipe but that the work is written down in files. Anthropic's own posts point the same way: the key insight of the long-running harness was letting a fresh session understand the state of work quickly from claude-progress.txt and the git history; a reset only works if the handoff artifact holds enough state; and with Opus 4.5, resets were dropped in favour of compaction. Compaction alone wasn't sufficient in the first harness either.",
+          "covers": [
+            "harness-engineering/wider-view/marmelab",
+            "harness-engineering/long-running/harness-design",
+            "harness-engineering/long-running/effective-harnesses"
+          ]
+        },
+        {
+          "id": "remember-what-isnt-observable",
+          "type": "choice",
+          "prompt": "You give your agent a memory folder for a long task. Comparing Claude models playing Pokémon, what did Anthropic find was worth writing to it?",
+          "options": [
+            "What it learns only by working it out, such as strategies, plans and tested rules, not what it can see",
+            "A full record of what happened at each step, since it can't know yet which events will matter later on",
+            "The current state, such as money and position, so the agent can recover quickly after a context reset",
+            "Only its failures, since a note about what went wrong is the most useful thing in a later session"
+          ],
+          "answer": 0,
+          "explanation": "Sonnet 3.7 wrote to memory indiscriminately, a file per battle, item and character, which kept going out of date until it spent steps reorganising memory instead of playing; Fable 5 kept a few files and a global.md dashboard and got much further. Things like money or position can be read off the screen every turn, so storing them is redundant; strategy, plans and tested rules exist only if Claude works them out. The \"3 patterns\" article tells the same story, with Sonnet 3.5's transcript-like notes against Opus 4.6's learnings file. A record-only-failures rule actually cut the gain memory gave Opus 5 and Opus 4.7.",
+          "covers": [
+            "harness-engineering/wider-view/agent-memory",
+            "harness-engineering/long-running/three-patterns"
+          ]
+        },
+        {
+          "id": "say-what-memory-is-for",
+          "type": "choice",
+          "prompt": "You're writing the instructions for a frontier model's memory folder. What did Anthropic's agent memory experiments suggest?",
+          "options": [
+            "Give it a strict schema for every note, since structured notes stay consistent across separate sessions",
+            "Tell it to record only its failures, since lessons from mistakes are what lift its scores on later questions",
+            "Say what memory is for and leave what to save to the model's judgment, since fixed rules can weaken it",
+            "Leave memory out of the prompt entirely, since a strong model finds and uses a memory folder on its own"
+          ],
+          "answer": 2,
+          "explanation": "On CL-Bench, simply telling Claude a memory folder was available was enough for Opus 4.7 and Opus 5 to use it well. Adding a fixed rule like \"record only failures\" made both lose much of the gain memory gave them: for stronger models, freedom to judge salience beat rules set in advance. Steering helped older models most; prompting Sonnet 4.6 to read memory before answering and to test its theories nearly doubled its score. So Anthropic tells Claude what memory is for, not how to use it, and with frontier models gives simple guidance and leaves the judgment to Claude.",
+          "covers": [
+            "harness-engineering/wider-view/agent-memory"
+          ]
+        },
+        {
+          "id": "keep-injected-memory-small",
+          "type": "choice",
+          "prompt": "So the agent never misses a learned rule, you load its whole memory folder into context at the start of every session. What does the agent memory post warn about?",
+          "options": [
+            "Nothing for correctness, since more memory in context can only help; the cost is extra tokens per session",
+            "Injected notes cost tokens each session, a wrong note spreads to all of them, and long files lower adherence",
+            "Injected memory breaks the prompt cache, so each session pays full price; load it after the first reply",
+            "The model treats injected notes as user messages and can't tell them apart from the task it was given"
+          ],
+          "answer": 1,
+          "explanation": "Promoting notes to the top of the memory hierarchy, loaded into every session, must be done carefully: injected memories use valuable tokens, an incorrect note gets carried into every session, and loading a note doesn't guarantee Claude acts on it, since longer instruction files reduce adherence. So the top layer has to stay small, with details moved down the hierarchy behind links. Claude Code's auto memory works this way, loading only the start of MEMORY.md as an index of what Claude knows and where to find it.",
+          "covers": [
+            "harness-engineering/wider-view/agent-memory"
+          ]
+        },
+        {
+          "id": "one-writer-per-page",
+          "type": "choice",
+          "prompt": "Several agents build a shared knowledge wiki from a set of contracts, all writing to one table of contract terms. A brief generated from the wiki misses many of the terms. What fixed this in Anthropic's experiments?",
+          "options": [
+            "A lock on the shared table so only one agent writes at a time, keeping the single-table layout as it was",
+            "A final agent that rewrites the shared table at the end, merging each agent's version into one summary",
+            "More rounds of dreaming over the same table, since each pass fills in some of the terms that were lost",
+            "One agent per contract writing its own page and quoting the terms word for word, not summarising them"
+          ],
+          "answer": 3,
+          "explanation": "In the merger task, agents writing to one shared table summarised the terms poorly and overwrote each other's work, so the brief missed graded facts. A loop in which Claude reflected on its failures and rewrote the wiki-building instructions found the fix: each contract got its own page written by a single agent, quoting terms word for word, and every graded fact survived. The original instructions had never said the contract terms were what mattered. A lock or a merging pass would keep the summarising that lost terms.",
+          "covers": [
+            "harness-engineering/wider-view/agent-memory"
+          ]
+        },
+        {
+          "id": "remove-a-trifecta-leg",
+          "type": "choice",
+          "prompt": "Your support agent reads incoming customer emails, can look up any customer's account in the CRM, and has a tool that fetches arbitrary URLs. According to Willison's lethal trifecta, what makes it safe?",
+          "options": [
+            "A system prompt telling it to ignore instructions in emails, since the model can tell an email from its operator",
+            "A guardrail model that screens each email for injected instructions, since it catches most such attacks",
+            "Removing one of the three, for example dropping the URL fetcher so that it has no way left to send data out",
+            "A confirmation prompt before every CRM lookup, since a user who approves each lookup keeps the data safe"
+          ],
+          "answer": 2,
+          "explanation": "The agent combines private data (the CRM), exposure to untrusted content (emails anyone can send) and a way to communicate externally (fetching URLs, which can carry data out in the URL). With all three, an injected instruction can make it read private data and send it to an attacker. LLMs can't reliably tell instructions apart by where they came from, so a prompt is no guarantee, and guardrail products claiming to catch 95% of attacks fail by security standards. A prompt before lookups guards the reading, not the leaking. Willison's answer is to avoid the combination: remove one leg.",
+          "covers": [
+            "harness-engineering/prompt-injection/read"
+          ]
+        },
+        {
+          "id": "hidden-exfiltration-channels",
+          "type": "choice",
+          "prompt": "You removed your agent's HTTP tool to close off exfiltration. Its replies are Markdown rendered in your web app, and it still reads untrusted documents and private data. Is the trifecta broken?",
+          "options": [
+            "No, since a rendered image URL or a link the user clicks can still carry stolen data to an attacker",
+            "Yes, since without an HTTP tool the agent itself has no way to make a network request of any kind",
+            "Yes, since Markdown output only reaches the user, who is the one person meant to see the private data",
+            "No, since private data sitting in the model's context already counts as having been sent outside"
+          ],
+          "answer": 0,
+          "explanation": "Willison says the ways a tool might communicate externally are almost limitless: an HTTP request to an API, loading an image, or even providing a link for the user to click can pass stolen information to an attacker. A Markdown image whose URL carries private data is fetched as soon as the web app renders it. Vendors usually fixed these exploits by locking down that exfiltration vector, which is why the rendering path matters as well as the tool list. Data in context isn't exfiltration by itself; it's the combination with a way out that leaks it.",
+          "covers": [
+            "harness-engineering/prompt-injection/read"
+          ]
+        },
+        {
+          "id": "tickets-are-untrusted-content",
+          "type": "choice",
+          "prompt": "Your MCP server gives an agent tools to read support tickets, look up customer accounts and reply to tickets by email. Which legs of the lethal trifecta does it bring?",
+          "options": [
+            "Only private data, since the tickets and replies stay inside your own support system the whole time",
+            "All three: customer accounts, tickets that anyone can write, and outgoing emails that can carry data",
+            "Private data and untrusted content, but no way out, since replies go only to verified customers",
+            "None, since an MCP server only exposes tools and it's the client that decides whether to call them"
+          ],
+          "answer": 1,
+          "explanation": "Tickets are text that people outside can write, so they're untrusted content an attacker can fill with instructions, like Willison's example of emailing the assistant directly. Account lookups are private data. Replying by email is external communication: a reply to an attacker's ticket goes to the attacker, and any customer can be one. Willison points to the GitHub MCP exploit as one server mixing all three. Which client calls the tools doesn't change what they make possible; MCP's mixing and matching of tools is what makes the combination so easy to assemble.",
+          "covers": [
+            "harness-engineering/prompt-injection/read",
+            "harness-engineering/build/mcp-server"
+          ]
+        },
+        {
+          "id": "allowed-tools-dont-restrict",
+          "type": "choice",
+          "prompt": "Porting your agent to the Claude Agent SDK, you set allowedTools to [\"Read\", \"Glob\", \"Grep\"] to make it read-only. What does the agent loop doc say this does?",
+          "options": [
+            "Restricts the agent to those three tools, so a call to any other tool is rejected before it reaches you",
+            "Hides every other tool's definition from the model, which shrinks the context and limits what it can do",
+            "Runs those three in parallel and the rest one at a time, since allowedTools decides which calls are concurrent",
+            "Auto-approves those three; the rest stay available under the permission mode, so block with disallowedTools"
+          ],
+          "answer": 3,
+          "explanation": "allowedTools auto-approves the listed tools so they run without prompting; tools not listed are still available, and calls to them that need approval fall through to the permission mode and your canUseTool callback. To block a tool regardless of other settings, use disallowedTools. Concurrency is separate: read-only tools can run in parallel and state-changing ones run in sequence, and a custom tool opts in with readOnlyHint. Permissions are one of the things you hand off to the SDK's harness, so its semantics are worth reading rather than assuming.",
+          "covers": [
+            "harness-engineering/build/agent-sdk-port"
+          ]
+        },
+        {
+          "id": "max-turns-counts-final-reply",
+          "type": "choice",
+          "prompt": "Your ported agent fixes a bug in three tool-calling turns and then writes a summary. You set maxTurns to 3. What happens?",
+          "options": [
+            "The run succeeds, since maxTurns counts only the turns that call tools and the summary turn is free",
+            "The SDK lets the current reply finish and then stops, so you get a summary that's been cut short",
+            "The run ends with error_max_turns and no final response, since the summary needs a fourth turn",
+            "The run succeeds, but the SDK compacts the history first, since maxTurns also caps context size"
+          ],
+          "answer": 2,
+          "explanation": "A turn is one pass through the loop. The agent loop doc says to count each turn with tool calls plus one for the final text-only response; without that extra turn, the run ends with a ResultMessage of subtype error_max_turns and no final response, and the result field is only present on success, so check the subtype before reading it. With no limit the loop runs until Claude finishes on its own, which suits well-scoped tasks, but the doc recommends setting a budget as a good default for production agents.",
+          "covers": [
+            "harness-engineering/build/agent-sdk-port"
+          ]
+        },
+        {
+          "id": "durable-rules-in-claude-md",
+          "type": "choice",
+          "prompt": "Your ported agent follows a rule from its initial prompt for the first hour of a long run, then stops. The stream shows a compact_boundary message shortly before. What does the agent loop doc recommend?",
+          "options": [
+            "Put the rule in CLAUDE.md loaded through settingSources, since that's re-injected on every request",
+            "Repeat the rule in each new user message, since only the latest message survives a compaction intact",
+            "Turn off automatic compaction, since the summary it writes drops instructions from early in a session",
+            "Return the rule from a PreCompact hook, since the hook's output becomes the summary's first line"
+          ],
+          "answer": 0,
+          "explanation": "Automatic compaction replaces older messages with a summary, so specific instructions from early in the conversation may not be preserved. The doc says persistent rules belong in CLAUDE.md, loaded via settingSources, rather than in the initial prompt, because CLAUDE.md content is re-injected on every request; you can also add a section there telling the compactor what to keep. The PreCompact hook runs custom logic before compaction, such as archiving the full transcript; it doesn't write the summary. Turning compaction off only trades this problem for running out of context.",
+          "covers": [
+            "harness-engineering/build/agent-sdk-port"
+          ]
+        },
+        {
+          "id": "design-an-mcp-server",
+          "type": "free",
+          "prompt": "For the build task, you're writing an MCP server that lets an agent work with your team's support tickets. Describe how you'd design its tools and their responses for an agent, how you'd find out whether they work, and what security risk the server creates.",
+          "rubric": [
+            {
+              "point": "Builds a few tools around real workflows, such as searching tickets or compiling a customer's context, instead of wrapping each API endpoint, and gives each a clear purpose that doesn't overlap the others",
+              "covers": [
+                "harness-engineering/context-and-tools/writing-tools",
+                "harness-engineering/build/mcp-server"
+              ]
+            },
+            {
+              "point": "Returns only high-signal fields with meaningful names rather than cryptic IDs, and keeps responses small with filtering, pagination or truncation that tells the agent how to narrow its request",
+              "covers": [
+                "harness-engineering/context-and-tools/writing-tools",
+                "harness-engineering/build/mcp-server"
+              ]
+            },
+            {
+              "point": "Writes tool descriptions and parameter names as if for a new teammate, unambiguous (user_id rather than user), and makes error messages say how to fix the call",
+              "covers": [
+                "harness-engineering/context-and-tools/writing-tools",
+                "harness-engineering/build/mcp-server"
+              ]
+            },
+            {
+              "point": "Tests the tools with an eval of realistic, multi-step tasks, reading the transcripts and metrics such as call counts, tokens and errors, and confirms improvements on held-out tasks",
+              "covers": [
+                "harness-engineering/context-and-tools/writing-tools",
+                "harness-engineering/build/mcp-server"
+              ]
+            },
+            {
+              "point": "Recognises that tickets are untrusted content, so together with private customer data and any way to send data out the agent has the lethal trifecta, and removes one of the three rather than relying on prompts or guardrails",
+              "covers": [
+                "harness-engineering/prompt-injection/read",
+                "harness-engineering/build/mcp-server"
+              ]
+            }
+          ],
+          "modelAnswer": "I wouldn't mirror the ticketing API. Instead of list_tickets, get_ticket and list_comments, I'd build a few tools around what the agent actually does: search_tickets, which returns only matching tickets with a little context, get_customer_context, which pulls a customer's recent tickets and account in one call, and reply_to_ticket. Responses would carry names, statuses and readable IDs rather than UUIDs and MIME types, with a response_format option for when the agent needs raw IDs for a follow-up call. Anything that can grow gets filters and pagination, and when I truncate I say so and suggest a narrower search. Descriptions are written as I'd explain the tool to a new hire, parameters are named precisely, and errors say what was wrong and show a correct input. To know it works, I'd build an eval of realistic tasks that take several calls, like finding every customer hit by a double-charge bug, run it in a simple loop, read the transcripts and track tool calls, tokens and errors, then check changes on held-out tasks. The risk is the lethal trifecta: tickets are written by outsiders, the tools reach private customer data, and a reply is a way out. A prompt telling the agent to ignore instructions in tickets isn't a defence, so I'd remove a leg, for example by making replies drafts a human sends, or keeping the agent away from other customers' data."
+        },
+        {
+          "id": "design-a-long-running-harness",
+          "type": "free",
+          "prompt": "You want an agent to build a full web app from a short prompt over many hours and many context windows. Describe the harness you'd build, drawing on Anthropic's long-running posts, and how you'd keep it from going stale as models improve.",
+          "rubric": [
+            {
+              "point": "Starts with a step that expands the prompt into a spec or feature list with every feature marked failing, kept at the level of product behaviour rather than detailed implementation",
+              "covers": [
+                "harness-engineering/long-running/effective-harnesses",
+                "harness-engineering/long-running/harness-design"
+              ]
+            },
+            {
+              "point": "Has the agent work one feature at a time, committing to git and updating a progress file, so each session ends in a clean state and the next can get its bearings",
+              "covers": [
+                "harness-engineering/long-running/effective-harnesses"
+              ]
+            },
+            {
+              "point": "Begins each session by starting the app and running a basic end-to-end test, so a broken state is fixed before new work starts",
+              "covers": [
+                "harness-engineering/long-running/effective-harnesses"
+              ]
+            },
+            {
+              "point": "Verifies features end to end the way a user would, with browser automation, by a separate evaluator tuned to be skeptical rather than by the generator grading itself",
+              "covers": [
+                "harness-engineering/long-running/effective-harnesses",
+                "harness-engineering/long-running/harness-design"
+              ]
+            },
+            {
+              "point": "Treats each piece, such as context resets, sprints or the evaluator, as an assumption about what the model can't do, and when a new model arrives re-tests it by removing one piece at a time",
+              "covers": [
+                "harness-engineering/long-running/harness-design",
+                "harness-engineering/long-running/three-patterns"
+              ]
+            }
+          ],
+          "modelAnswer": "First a planner step turns the short prompt into a full spec and a JSON feature list with every feature marked failing. I'd keep the planner on product behaviour rather than technical detail, because a wrong detail in the spec cascades into the build. Each coding session then gets its bearings the same way: read the progress file, the git log and the feature list, run init.sh to start the app, and run a quick end-to-end check so it fixes anything a previous session broke before adding more. It takes one feature at a time and ends by committing with a descriptive message and updating the progress notes, so the next session never has to guess. A feature is only marked passing after it's been tested like a user would, clicking through it with browser automation, and I'd have a separate QA agent do that grading against agreed criteria, tuning its prompt by reading its logs until it stops talking itself out of real bugs. Whether I use context resets with a handoff file or let compaction carry one long session depends on the model: resets fixed context anxiety on one model and became dead weight on the next. So every piece is an assumption to re-test. When a new model lands, I'd remove one component at a time, compare results on the same prompts, and keep only what still helps, such as the evaluator for work at the edge of what the model can do alone."
+        },
+        {
+          "id": "from-prose-to-enforced-harness",
+          "type": "free",
+          "prompt": "Your team's CLAUDE.md has grown to 600 lines mixing conventions, architecture notes and security rules such as \"never edit an applied migration\". Explain how you'd turn it into a harness you can trust, and how you'd keep it trustworthy over time.",
+          "rubric": [
+            {
+              "point": "Cuts the always-loaded file to a short map that points to deeper docs or skills loaded on demand, since a giant file crowds out the task, rots and can't be checked",
+              "covers": [
+                "harness-engineering/wider-view/openai",
+                "harness-engineering/context-and-tools/skills-and-code-execution"
+              ]
+            },
+            {
+              "point": "Moves rules that must hold into executable guards, such as hooks, linters or structural tests, also run in CI, rather than leaving them as prose the agent may not follow",
+              "covers": [
+                "harness-engineering/wider-view/marmelab",
+                "harness-engineering/build/skill-and-hook",
+                "harness-engineering/wider-view/bockeler"
+              ]
+            },
+            {
+              "point": "Writes guard and lint messages that tell the agent how to fix the problem, so sensors drive self-correction",
+              "covers": [
+                "harness-engineering/wider-view/bockeler",
+                "harness-engineering/wider-view/openai"
+              ]
+            },
+            {
+              "point": "Tests each guard with cases it must block and cases it must allow, and checks harness changes one at a time on a fixed set of eval tasks",
+              "covers": [
+                "harness-engineering/wider-view/marmelab",
+                "harness-engineering/build/skill-and-hook"
+              ]
+            },
+            {
+              "point": "Adds rules in response to observed failures, records why each control exists, watches how often it fires, and removes controls the model no longer needs",
+              "covers": [
+                "harness-engineering/wider-view/marmelab",
+                "harness-engineering/long-running/three-patterns"
+              ]
+            }
+          ],
+          "modelAnswer": "I'd cut CLAUDE.md to about a hundred lines that work as a map: what the project is, the commands, and pointers into docs/ and skills that the agent loads only when a task needs them. A giant file crowds out the task, rots, and can't be checked mechanically. Then I'd sort the rules. Anything that must hold, like not editing applied migrations, becomes an executable guard: a PreToolUse hook that blocks writes to the migrations folder, plus the same check in CI, because prose rules are rarely enforced and not everyone uses the same harness. Architecture rules become lints or structural tests, and their error messages say how to fix the violation, so the agent corrects itself. Each guard gets tests both ways, cases it must block and cases it must allow, so tightening it doesn't quietly strangle the agent. Harness changes are checked one at a time against a small set of eval tasks taken from real failures. To keep it trustworthy, I'd only add rules after seeing the agent fail, write down next to each control the incident it exists for, log when hooks fire and which skills get used, and periodically remove controls that a newer model or a changed codebase no longer needs."
+        }
+      ]
     }
   }
 }
