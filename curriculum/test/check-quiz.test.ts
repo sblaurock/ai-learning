@@ -12,13 +12,13 @@ const script = join(import.meta.dirname, '../scripts/check-quiz.ts');
 const dirs: string[] = [];
 after(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))));
 
-async function check(quiz: unknown) {
+async function check(quiz: unknown, args: (file: string) => string[] = file => [file]) {
   const dir = await mkdtemp(join(tmpdir(), 'check-quiz-'));
   dirs.push(dir);
   const file = join(dir, 'sample.json');
   await writeFile(file, JSON.stringify(sampleCurriculum()));
   if (quiz !== undefined) await writeFile(join(dir, 'sample.quiz.json'), JSON.stringify(quiz));
-  return run(process.execPath, [script, file]).then(
+  return run(process.execPath, [script, ...args(file)]).then(
     r => ({ code: 0, out: r.stdout, err: r.stderr }),
     (e: { code: number, stdout: string, stderr: string }) => ({ code: e.code, out: e.stdout, err: e.stderr }),
   );
@@ -44,4 +44,24 @@ test('a broken quiz file prints each problem and exits 1', async () => {
   assert.equal(r.code, 1);
   assert.match(r.err, /id must be a lowercase slug/);
   assert.match(r.err, /draw\.choice is 99/);
+});
+
+test('the last positional argument is the curriculum', async () => {
+  const r = await check(sampleQuiz(), file => ['ignored.json', file]);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^one: /m);
+});
+
+test('no argument prints the usage line and exits 1', async () => {
+  const r = await check(sampleQuiz(), () => []);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /^Usage: /m);
+  assert.doesNotMatch(r.err, /^\s+at /m);
+});
+
+test('an unknown flag prints the usage line, not a stack trace', async () => {
+  const r = await check(sampleQuiz(), file => ['--nope', file]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /^Usage: /m);
+  assert.doesNotMatch(r.err, /^\s+at /m);
 });

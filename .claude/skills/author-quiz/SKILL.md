@@ -13,28 +13,32 @@ The student is a working software engineer learning to build products on LLMs. T
 
 ## 1. Arguments
 
-Take the chapter id, an optional `--replace`, and an optional curriculum path (default `curriculum/curricula/ai-engineering.json`).
+Take the chapter id, an optional `--replace`, and an optional curriculum path, relative to `curriculum/` (default `curricula/ai-engineering.json`). Use that same path with `npm run check-quiz` in step 5.
 
 - Stop if the chapter doesn't exist or is optional. Name the required chapter ids.
-- The quiz file is `<curriculum name>.quiz.json` beside the curriculum. If it already has a pool for the chapter and `--replace` wasn't given, stop and say so. Question ids are permanent once students have attempts against them.
+- The quiz file is `<curriculum name>.quiz.json` beside the curriculum. If it already has a pool for the chapter and `--replace` wasn't given, stop and say so. Question ids are permanent once students have attempts against them. When replacing, keep an existing id only for a question that tests the same idea; never reuse an id for a different question.
 
 ## 2. Read
 
-- The curriculum file, and the quiz file if it exists.
+- The curriculum file (read it as `curriculum/<path>`), and the quiz file if it exists.
 - The format's source of truth: the `ChapterQuiz` and `Question` typedefs in `curriculum/public/model.js`, and the rules in `curriculum/lib/quiz.ts` (`quizProblems`). Don't restate the format elsewhere.
 - Existing pools in the file, for house style.
 
-List the chapter's required sections (`requiredSections` in `model.js`) and every task in them with its task path, `<chapter>/<section>/<task>`. Only required sections are quizzed.
+List the chapter's required sections (`requiredSections` in `model.js`) and every task in them with its task path, `<chapter>/<section>/<task>`. Only required sections are quizzed, so everything below concerns those tasks alone.
+
+Use each task's `check` ("check yourself") text and the chapter and section summaries to judge what the chapter wants the student to take away.
 
 ## 3. Research
 
 Read the material before writing anything.
 
-- Fetch every link of every task in the chapter with WebFetch. A task's `read` and `skip` notes say which parts of a source are assigned; use only those parts.
+- Fetch every link of every task in the required sections listed in step 2 with WebFetch. Skip optional sections. A task's `read` and `skip` notes say which parts of a source are assigned; use only those parts.
 - If a link can't be read (a video, a page that needs JavaScript, a paywall), use WebSearch to find a transcript, the author's own write-up or a faithful summary of that same material. Note what you used. Search only to read the assigned material or to settle what a link means, never to add topics it doesn't cover.
 - Keep notes per task path: the main ideas, the claims and figures the source states, the reasoning behind them, worked examples, trade-offs and pitfalls. Quote short phrases where the exact wording matters.
-- Track each link as read directly, read indirectly (and through what), or unreadable.
+- Track each of those links as read directly, read indirectly (and through what), or unreadable.
 - For a large chapter you may give each section's reading to a subagent that returns notes in this shape.
+
+Before writing, check that every required task path has notes. For any that doesn't, go back and read it, or report it as unreadable.
 
 Grounding rule: every question, correct answer, explanation and rubric point must rest on these notes. Don't test anything the recommended material doesn't support, even if you know it to be true.
 
@@ -62,5 +66,5 @@ Don't save this in the quiz file. Report in chat:
 
 - Each question id with the source URL(s) it rests on.
 - Questions that are indirect, where the answer is inferred rather than stated, or rests on a link read only indirectly.
-- Links that couldn't be read, and what stood in for them.
+- Links in the required sections that couldn't be read, and what stood in for them.
 - A reminder to review the pool with `git diff` before committing.

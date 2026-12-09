@@ -6,16 +6,21 @@ import { loadQuizFile, QuizError, quizFileFor } from '../lib/quiz.ts';
 
 const USAGE = 'Usage: npm run check-quiz [-- <curriculum.json>]';
 
-// `npm run check-quiz -- other.json` appends to the script's own default
-// path, so the last positional is the one the owner typed.
-const { positionals } = parseArgs({ allowPositionals: true });
-const file = positionals.at(-1);
-if (!file) {
-  console.error(USAGE);
-  process.exit(1);
-}
-
 try {
+  // `npm run check-quiz -- other.json` appends to the script's own default
+  // path, so the last positional is the one the owner typed.
+  let positionals: string[];
+  try {
+    ({ positionals } = parseArgs({ allowPositionals: true }));
+  } catch (err) {
+    console.error(`${(err as Error).message}\n${USAGE}`);
+    process.exit(1);
+  }
+  const file = positionals.at(-1);
+  if (!file) {
+    console.error(USAGE);
+    process.exit(1);
+  }
   const curriculum = await loadCurriculum(file);
   const quizzes = await loadQuizFile(file, curriculum);
   if (!quizzes) {
