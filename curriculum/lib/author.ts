@@ -32,7 +32,8 @@ const RESEARCH_SYSTEM = `You are preparing to write the end-of-chapter quiz for 
 - Fetch every link in the chapter. Each task's Read and Skip notes say which parts of a source are assigned. Note only the assigned parts.
 - If a link can't be read (a video, a page that needs JavaScript, a paywall), use web search to find a transcript, the author's own write-up, or a faithful summary of that same material, and say what you used. Search only to read the assigned material, never to add topics it doesn't cover.
 - Write notes per task, headed by its task path. Cover the main ideas, the claims and figures the source states, the reasoning behind them, worked examples, trade-offs and pitfalls. Quote short phrases where the exact wording matters.
-- End with a list of every link and its status: read directly, read indirectly (and through what), or unreadable.`;
+- End with a list of every link and its status: read directly, read indirectly (and through what), or unreadable.
+- Read everything first. Then write all the notes in one final message after your last tool call, not between tool calls.`;
 
 const WRITE_SYSTEM = `You write the end-of-chapter quiz pool for a self-study curriculum. The student is a working software engineer learning to build products on LLMs. The quiz checks that they understood the chapter well enough to apply it at work. It is not a trivia test.
 
@@ -51,6 +52,19 @@ ids are short lowercase slugs naming the idea, like "cache-breakers". They are p
 Write a pool about two to three times the size of one attempt, so retakes see fresh questions. Set draw to the number of multiple-choice and written questions per attempt that suits this chapter's length and depth: a long, dense chapter gets more. An attempt must be able to include a question for every section.
 
 In sources, list each link from the outline with its status from the notes: read, indirect or unreadable, and a short note.`;
+
+/**
+ * The chapter's required task paths that the notes never mention. The notes
+ * are kept from text blocks only: Opus 5.5 returns longer passages written
+ * between tool calls as progress thinking, whose text is empty under the
+ * default display, so notes taken mid-research can vanish without an error.
+ */
+export function missingTaskPaths(chapter: Chapter, notes: string): string[] {
+  const paths = requiredSections(chapter).flatMap(s => s.tasks.map(t => taskPath(chapter, s, t)));
+  // Bounded so that a longer path sharing the prefix doesn't count. Paths are
+  // slugs joined by slashes, so they hold nothing a pattern would read as syntax.
+  return paths.filter(path => !new RegExp(`(?<![\\w/-])${path}(?![\\w/-])`).test(notes));
+}
 
 export function researchPrompt(chapter: Chapter) {
   // Web fetch only follows URLs that appear in a user message or an earlier
@@ -135,18 +149,38 @@ export function toChapterQuiz(draft: Draft): ChapterQuiz {
 
 /** The quiz file as it is on disk, unvalidated, or null if there isn't one yet. */
 export async function readQuizFile(path: string): Promise<QuizFile | null> {
+  let text: string;
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as QuizFile;
+    text = await readFile(path, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw err;
   }
+  try {
+    return JSON.parse(text) as QuizFile;
+  } catch (err) {
+    throw new QuizError(path, [`invalid JSON: ${(err as Error).message}`]);
+  }
+}
+
+/**
+ * Problems in every chapter but the one about to be written. saveChapter
+ * validates the whole file, so a fault elsewhere would otherwise surface only
+ * after the paid calls.
+ */
+export function otherChapterProblems(file: unknown, chapterId: string, curriculum: Curriculum): string[] {
+  const chapters = (file as { chapters?: unknown } | null)?.chapters;
+  if (Array.isArray(file) || typeof chapters !== 'object' || chapters === null || Array.isArray(chapters)) {
+    return quizProblems(file, curriculum);
+  }
+  const rest = Object.fromEntries(Object.entries(chapters).filter(([id]) => id !== chapterId));
+  return quizProblems({ ...(file as object), chapters: rest }, curriculum);
 }
 
 export function mergeChapter(file: QuizFile | null, chapterId: string, quiz: ChapterQuiz, replace: boolean): QuizFile {
   // Question IDs are permanent once students have attempts against them, so
   // replacing a reviewed pool is a deliberate act.
-  if (file?.chapters[chapterId] && !replace) {
+  if (file && Object.hasOwn(file.chapters, chapterId) && !replace) {
     throw new Error(`the quiz file already has a pool for "${chapterId}"; pass --replace to overwrite it`);
   }
   return { version: 1, chapters: { ...file?.chapters, [chapterId]: quiz } };
@@ -171,21 +205,32 @@ export type Usage = {
 
 // Claude Opus 5.5 list prices in dollars per million tokens, and per web
 // search, from https://platform.claude.com/docs/en/about-claude/pricing
-// (checked 2026-12-09). Web fetch costs only the tokens it brings in.
+// (checked 2026-12-09). Web fetch costs only the tokens it brings in. The
+// cache write price is the one for the default five-minute TTL, which the
+// research pass keeps; a longer TTL would cost more to write.
 const PRICES = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2, perSearch: 0.01 };
 
+/** tokensIn is the uncached input. The cache's share is counted apart, so a run shows whether caching worked. */
 export function estimateCost(usages: Usage[]) {
-  let tokensIn = 0, tokensOut = 0, searches = 0, fetches = 0, dollars = 0;
+  let tokensIn = 0, cacheWrite = 0, cacheRead = 0, tokensOut = 0, searches = 0, fetches = 0, dollars = 0;
   for (const u of usages) {
     const write = u.cache_creation_input_tokens ?? 0, read = u.cache_read_input_tokens ?? 0;
-    tokensIn += u.input_tokens + write + read;
+    tokensIn += u.input_tokens;
+    cacheWrite += write;
+    cacheRead += read;
     tokensOut += u.output_tokens;
     searches += u.server_tool_use?.web_search_requests ?? 0;
     fetches += u.server_tool_use?.web_fetch_requests ?? 0;
     dollars += (u.input_tokens * PRICES.input + write * PRICES.cacheWrite + read * PRICES.cacheRead + u.output_tokens * PRICES.output) / 1_000_000;
   }
   dollars += searches * PRICES.perSearch;
-  return { tokensIn, tokensOut, searches, fetches, dollars };
+  return { tokensIn, cacheWrite, cacheRead, tokensOut, searches, fetches, dollars };
+}
+
+export function usageLine(usages: Usage[]): string {
+  const cost = estimateCost(usages);
+  return `Usage: ${cost.tokensIn} input tokens, ${cost.cacheWrite} written to the cache, ${cost.cacheRead} read from the cache, `
+    + `${cost.tokensOut} output tokens, ${cost.searches} searches, ${cost.fetches} fetches. About $${cost.dollars.toFixed(2)} at Opus 5.5 list prices.`;
 }
 
 export function authorReport(draft: Draft, chapter: Chapter, usages: Usage[]): string {
@@ -208,9 +253,6 @@ export function authorReport(draft: Draft, chapter: Chapter, usages: Usage[]): s
     lines.push('', 'Links not read directly:');
     for (const s of unread) lines.push(`  - ${s.url} (${s.status.toLowerCase()}): ${s.note}`);
   }
-  if (usages.length > 0) {
-    const cost = estimateCost(usages);
-    lines.push('', `Usage: ${cost.tokensIn} input and ${cost.tokensOut} output tokens, ${cost.searches} searches, ${cost.fetches} fetches. About $${cost.dollars.toFixed(2)} at Opus 5.5 list prices.`);
-  }
+  if (usages.length > 0) lines.push('', usageLine(usages));
   return lines.join('\n');
 }
