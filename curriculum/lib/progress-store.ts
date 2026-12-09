@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { copyFile, readFile, rename, writeFile } from 'node:fs/promises';
 import type { Attempt, Progress } from '../public/model.js';
+import { SLUG } from './curriculum.ts';
 
 export class UnknownTaskError extends Error {
   constructor(id: string) {
@@ -70,7 +71,12 @@ export async function openProgressStore(
       return structuredClone(state);
     },
     async addAttempt(chapterId, attempt) {
-      const entry = (state.quizzes[chapterId] ??= { attempts: [] });
+      // Checked first: a key like "__proto__" would reach Object.prototype here.
+      if (!SLUG.test(chapterId)) throw new Error(`invalid chapter id "${chapterId}"`);
+      // hasOwn, not ??=: "constructor" is a slug and would otherwise find Object's.
+      const entry = Object.hasOwn(state.quizzes, chapterId)
+        ? state.quizzes[chapterId]
+        : (state.quizzes[chapterId] = { attempts: [] });
       entry.attempts.push(attempt);
       try {
         await save();
@@ -125,6 +131,8 @@ function parseQuizzes(value: unknown, file: string, dropped: string[]): Progress
   if (!isRecord(value)) throw new Error(`${file}: "quizzes" must be an object`);
   const quizzes: Progress['quizzes'] = {};
   for (const [chapterId, entry] of Object.entries(value)) {
+    // Assigning "__proto__" would change the object's prototype instead of adding a key.
+    if (!SLUG.test(chapterId)) throw new Error(`${file}: quizzes key "${chapterId}" must be a lowercase slug`);
     if (!isRecord(entry) || !Array.isArray(entry.attempts)) {
       throw new Error(`${file}: quizzes.${chapterId} must be { "attempts": [...] }`);
     }

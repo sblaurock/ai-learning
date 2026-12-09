@@ -181,3 +181,23 @@ test('a failed attempt save leaves the state as it was', async t => {
     await chmod(dir, 0o755);
   }
 });
+
+test('a quiz key that is not a chapter slug is refused', async () => {
+  const { curriculum, real } = await setup();
+  await writeFile(real, '{"version":1,"tasks":{},"quizzes":{"__proto__":{"attempts":[]}}}');
+  await assert.rejects(openProgressStore(curriculum, known, clock), /quizzes key "__proto__" must be a lowercase slug/);
+});
+
+test('addAttempt rejects a chapter id that is not a slug and changes nothing', async () => {
+  const { curriculum } = await setup();
+  const store = await openProgressStore(curriculum, known, clock);
+  await assert.rejects(store.addAttempt('__proto__', attempt), /invalid chapter id "__proto__"/);
+  assert.deepEqual(store.read().quizzes, {});
+});
+
+test('an attempt on a chapter named like an Object.prototype member starts a fresh entry', async () => {
+  const { curriculum, real } = await setup();
+  const store = await openProgressStore(curriculum, known, clock);
+  await store.addAttempt('constructor', attempt);
+  assert.deepEqual((await readJson(real)).quizzes.constructor, { attempts: [attempt] });
+});
