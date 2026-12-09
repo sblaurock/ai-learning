@@ -21,22 +21,19 @@ Progress is written to `curricula/ai-engineering.progress.json` (git-ignored), c
 
 Each required chapter ends with a quiz: mostly multiple choice, plus a few written answers. 80% passes, and a chapter is complete once its sections are done and its quiz is passed. Anything you miss marks its tasks for review until you pass.
 
-Written answers are graded by Claude when an API key is set; otherwise you grade them yourself against a checklist.
+Put `ANTHROPIC_API_KEY=…` in `curriculum/.env` (git-ignored) and Claude grades written answers; without it you grade them yourself against a checklist.
+
+Question pools live in `curricula/<name>.quiz.json`. To write a chapter's pool, Claude reads the chapter's links and drafts the questions; review the result with `git diff` before committing. This makes paid API calls, and prints their cost.
 
 ```bash
-echo 'ANTHROPIC_API_KEY=sk-ant-…' > .env   # git-ignored
-```
-
-Question pools live in `curricula/<name>.quiz.json`. To write a chapter's pool, Claude reads the chapter's links and drafts the questions; review the result with `git diff` before committing.
-
-```bash
-npm run author-quiz -- models              # --replace to overwrite an existing pool
+npm run author-quiz -- models                       # --replace to overwrite an existing pool
+npm run author-quiz -- models --notes <notes-file>  # write from the notes a run saved
 ```
 
 ## Your own curriculum
 
 ```bash
-node server.ts path/to/curriculum.json
+node --env-file-if-exists=.env server.ts path/to/curriculum.json
 ```
 
 ```jsonc
