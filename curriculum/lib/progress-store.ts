@@ -100,7 +100,7 @@ function parseProgress(text: string, file: string): Progress {
   return {
     version: 1,
     tasks: data.tasks as Progress['tasks'],
-    quizzes: isRecord(data.quizzes) ? data.quizzes : {},
+    quizzes: isRecord(data.quizzes) ? data.quizzes as Progress['quizzes'] : {},
   };
 }
 
