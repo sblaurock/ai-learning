@@ -4,7 +4,7 @@ import {
   chapterStats, firstUnfinishedTask, formatMinutes, isSectionDone,
   isTaskDone, overallStats, reviewTasks, sectionMinutes, taskPath,
 } from './model.js';
-import { quizCard } from './quiz-view.js';
+import { answeredCount, newSession, quizCard, quizView } from './quiz-view.js';
 
 /**
  * @typedef {import('./model.js').Curriculum} Curriculum
@@ -14,6 +14,7 @@ import { quizCard } from './quiz-view.js';
  * @typedef {import('./model.js').Progress} Progress
  * @typedef {import('./model.js').ChapterQuiz} ChapterQuiz
  * @typedef {import('./model.js').Attempt} Attempt
+ * @typedef {import('./quiz-view.js').QuizSession} QuizSession
  */
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
@@ -28,6 +29,12 @@ const ui = {
   opened: /** @type {Set<string>} */ (new Set()),
   closed: /** @type {Set<string>} */ (new Set()),
   error: '',
+  view: /** @type {'chapter' | 'quiz'} */ ('chapter'),
+  // The quiz in progress. Kept across a visit to the chapter and back, and
+  // lost on reload.
+  quiz: /** @type {QuizSession | null} */ (null),
+  // A task to bring into view after the next render: the target of a Restudy link.
+  scrollTo: '',
 };
 
 /**
@@ -74,11 +81,27 @@ const quizFor = chapter => data.quizzes.chapters[chapter.id];
 /** @param {Chapter} chapter @returns {Attempt[]} */
 const history = chapter => data.progress.quizzes[chapter.id]?.attempts ?? [];
 
-function chapterFromHash() {
+/** Reads the hash: "#models" is a chapter, and "#models/quiz" its quiz. */
+function route() {
   // Chapter IDs are validated slugs, so they never need decoding, and
   // decoding a malformed hash would throw.
-  const id = location.hash.slice(1);
-  return data.curriculum.chapters.some(c => c.id === id) ? id : data.curriculum.chapters[0].id;
+  const [id, view] = location.hash.slice(1).split('/');
+  const chapter = data.curriculum.chapters.find(c => c.id === id) ?? data.curriculum.chapters[0];
+  const quiz = quizFor(chapter);
+  ui.chapterId = chapter.id;
+  ui.view = view === 'quiz' && quiz ? 'quiz' : 'chapter';
+  if (ui.view === 'quiz' && quiz && ui.quiz?.chapterId !== chapter.id) {
+    ui.quiz = newSession(chapter, quiz, history(chapter), Math.random);
+  }
+}
+
+/** A task's title as the chapter shows it: one-task sections go by the section's title. @param {string} path */
+function taskTitle(path) {
+  const [, sectionId, taskId] = path.split('/');
+  const section = currentChapter().sections.find(s => s.id === sectionId);
+  const task = section?.tasks.find(t => t.id === taskId);
+  if (!section || !task) return path;
+  return section.tasks.length === 1 ? section.title : `${section.title}: ${task.title}`;
 }
 
 /** @param {string} path @param {string | null} next */
@@ -273,12 +296,70 @@ function render(focusKey) {
   // with its state left behind.
   const key = focusKey ?? (document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focusKey : undefined);
   const aboutWasOpen = Boolean(aboutPopover()?.matches(':popover-open'));
-  app.replaceChildren(
-    errorBanner() ?? '',
-    masthead(),
-    h('div', { class: 'layout' }, sidebar(), chapterView(currentChapter())));
+  const chapter = currentChapter();
+  const quiz = quizFor(chapter);
+  const main = ui.view === 'quiz' && quiz && ui.quiz
+    ? quizView(chapter, chapterMarker(chapter), quiz, ui.quiz, data.quizzes.grading, taskTitle)
+    : chapterView(chapter);
+  app.replaceChildren(errorBanner() ?? '', masthead(), h('div', { class: 'layout' }, sidebar(), main));
   if (aboutWasOpen) showAbout();
   if (key) focusTarget(key)?.focus();
+  if (ui.scrollTo) {
+    const row = focusTarget(`row:${ui.scrollTo}`);
+    ui.scrollTo = '';
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus();
+  }
+}
+
+/**
+ * Submits the attempt. In self-grading mode the first submit shows the
+ * answers with a checklist, and the second saves. Nothing is saved unless the
+ * whole attempt is graded, so on any failure the answers stay put for a retry.
+ */
+async function submitQuiz() {
+  const session = ui.quiz;
+  if (!session || session.saving) return;
+  if (data.quizzes.grading === 'self' && session.phase === 'answering') {
+    session.phase = 'self-grading';
+    session.error = '';
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  session.saving = true;
+  session.error = '';
+  const focusKey = session.phase === 'self-grading' ? 'save-self' : 'submit';
+  render(focusKey);
+  try {
+    const res = await fetch(`/api/quizzes/${session.chapterId}/attempts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        questions: session.questions, choices: session.choices, free: session.free,
+        ...(data.quizzes.grading === 'self' ? { self: session.self } : {}),
+      }),
+    });
+    if (res.ok) {
+      const body = await res.json();
+      session.attempt = body.attempt;
+      data.progress = body.progress;
+      session.phase = 'results';
+    } else {
+      session.error = res.status === 502
+        ? "Claude couldn't grade your written answers just now. Your answers are still here; try again."
+        : "Couldn't save the attempt. The quiz may have changed; reload the page.";
+    }
+  } catch {
+    session.error = "Couldn't reach the server. Is it still running? Your answers are still here.";
+  }
+  session.saving = false;
+  if (session.phase === 'results') {
+    render('result');
+    window.scrollTo(0, 0);
+  } else {
+    render(focusKey);
+  }
 }
 
 /**
@@ -354,9 +435,49 @@ app.addEventListener('click', event => {
     void setTask(String(el.dataset.complete), true);
   } else if ((el = control('undo'))) {
     void setTask(String(el.dataset.undo), false);
+  } else if (control('new-attempt')) {
+    // The link's own navigation follows, and route() then starts a fresh attempt.
+    ui.quiz = null;
+  } else if (control('submit') || control('save-self')) {
+    void submitQuiz();
+  } else if (control('retake')) {
+    const chapter = currentChapter();
+    const quiz = quizFor(chapter);
+    if (quiz) ui.quiz = newSession(chapter, quiz, history(chapter), Math.random);
+    render();
+    window.scrollTo(0, 0);
+  } else if ((el = control('restudy'))) {
+    const path = String(el.dataset.restudy);
+    ui.opened.add(path);
+    ui.closed.delete(path);
+    ui.scrollTo = path;
   } else if ((el = control('toggle'))) {
     toggleTask(String(el.dataset.toggle));
   }
+});
+
+// Answers are recorded without re-rendering, which would reset the caret and
+// the scroll. Only the answered count and the Submit button change.
+app.addEventListener('input', event => {
+  const session = ui.quiz, target = event.target;
+  if (!session || session.saving) return;
+  if (target instanceof HTMLInputElement && target.dataset.self) {
+    const marks = session.self[target.dataset.self];
+    if (marks) marks[Number(target.dataset.point)] = target.checked;
+    return;
+  }
+  if (target instanceof HTMLTextAreaElement && target.dataset.free) session.free[target.dataset.free] = target.value;
+  else if (target instanceof HTMLInputElement && target.dataset.choice) session.choices[target.dataset.choice] = Number(target.value);
+  else return;
+  const quiz = quizFor(currentChapter());
+  if (!quiz) return;
+  const answered = answeredCount(session, quiz), total = session.questions.length;
+  const count = app.querySelector('#quiz-answered');
+  const text = `${answered} of ${total} answered`;
+  // Rewriting identical text would make some screen readers repeat it on every keystroke.
+  if (count && count.textContent !== text) count.textContent = text;
+  const submit = /** @type {HTMLButtonElement | null} */ (app.querySelector('[data-submit]'));
+  if (submit) submit.disabled = answered < total;
 });
 
 // The about popover opens on hover and closes when the pointer leaves both the
@@ -436,7 +557,7 @@ window.addEventListener('resize', () => {
 });
 
 window.addEventListener('hashchange', () => {
-  ui.chapterId = chapterFromHash();
+  route();
   window.scrollTo(0, 0);
   render();
 });
@@ -458,7 +579,7 @@ async function start() {
     return;
   }
   document.title = data.curriculum.title;
-  ui.chapterId = chapterFromHash();
+  route();
   render();
 }
 

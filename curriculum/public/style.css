@@ -254,6 +254,54 @@ a.button { display: inline-block; text-decoration: none; }
 .button:disabled { opacity: .55; cursor: default; }
 .button:disabled:hover { background: var(--accent); }
 
+/* Quiz */
+.back { margin: 0 0 var(--space-3); font-size: .875rem; }
+.back a { color: var(--accent); }
+.questions { display: grid; gap: var(--space-4); list-style: none; margin: 0; padding: 0; }
+.question {
+  display: grid; gap: var(--space-3); padding: var(--space-4) var(--pad);
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+}
+.question fieldset { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.question .free { display: grid; gap: var(--space-2); }
+.prompt { margin: 0 0 var(--space-1); font-weight: 600; overflow-wrap: anywhere; }
+.prompt .number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.option {
+  display: flex; align-items: baseline; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3); border-radius: 4px; overflow-wrap: anywhere;
+}
+label.option { cursor: pointer; }
+label.option:hover { background: var(--highlight); }
+.option input { flex: none; accent-color: var(--accent); }
+.option.correct { background: color-mix(in srgb, var(--done) 14%, transparent); }
+.option.wrong { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.option-mark { flex: none; margin-left: auto; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.explanation { padding: var(--space-3) var(--space-4); border-radius: 4px; background: var(--highlight); }
+.question textarea {
+  width: 100%; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ring); border-radius: 4px; background: #fff; font: inherit; resize: vertical;
+}
+.answer-text {
+  padding: var(--space-2) var(--space-3); border-radius: 4px; background: var(--highlight);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.rubric { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.rubric > li { display: flex; align-items: baseline; gap: var(--space-3); }
+.verdict { flex: none; width: 4rem; font-size: .875rem; font-weight: 600; }
+.verdict.met { color: var(--done); }
+.verdict.missed { color: var(--accent); }
+.feedback { color: var(--muted); font-size: .9375rem; }
+.quiz-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-5); }
+.quiz-footer .hint { flex-basis: 100%; color: var(--muted); font-size: .875rem; }
+.answered { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.result {
+  display: grid; gap: var(--space-3); margin-bottom: var(--space-5); padding: var(--space-4) var(--pad);
+  background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--done); border-radius: var(--radius);
+}
+.result.failed { border-left-color: var(--accent); }
+.score { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.restudy { display: grid; gap: var(--space-1); margin: var(--space-1) 0 0; padding-left: var(--space-5); }
+
 @media (max-width: 700px) {
   /* A narrow card can't spare the full padding twice over once tasks step in. */
   :root { --pad: var(--space-4); }
