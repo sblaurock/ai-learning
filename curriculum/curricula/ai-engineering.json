@@ -22,7 +22,7 @@
           "title": "Transformer intuition, hands-on: microgpt",
           "summary": "About 200 lines of dependency-free Python that trains a tiny GPT on a list of names and samples new ones. Vectors, embeddings and attention are plain list operations here, with no library in the way. If you'd rather watch, Karpathy's \"Let's build GPT\" video covers the same ground.",
           "tasks": [
-            { "id": "run", "title": "Run it", "minutes": 15, "links": [{ "label": "Walkthrough", "url": "http://karpathy.github.io/2026/02/12/microgpt/" }, { "label": "Source", "url": "https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95" }] },
+            { "id": "run", "title": "Run it", "minutes": 15, "links": [{ "label": "Walkthrough", "url": "https://karpathy.github.io/2026/02/12/microgpt/" }, { "label": "Source", "url": "https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95" }] },
             { "id": "read", "title": "Read it a section at a time", "minutes": 90, "links": [{ "label": "Let's build GPT (video)", "url": "https://www.youtube.com/watch?v=kCc8FmEb1nY" }], "read": "The walkthrough alongside the source, with Claude explaining any Python and the shape of each value." }
           ]
         },
@@ -250,7 +250,7 @@
     {
       "id": "evals",
       "title": "Evals",
-      "summary": "Measure your harness: graded tasks, failure traces, one change at a time. Evals are a clear mark of seniority in AI-heavy work, and few people are good at them.",
+      "summary": "Measure your harness: graded tasks, failure traces, one change at a time.",
       "sections": [
         {
           "id": "demystifying-evals",
