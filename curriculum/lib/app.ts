@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 import type { Curriculum } from '../public/model.js';
 import { UnknownTaskError, type ProgressStore } from './progress-store.ts';
@@ -26,8 +27,16 @@ const MAX_BODY_BYTES = 10_000;
 export function createApp({ curriculum, store, publicDir, log = console.error }: AppOptions): Server {
   const root = resolve(publicDir);
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     try {
+      // A page on another site can reach this loopback server by pointing its
+      // own hostname at 127.0.0.1 (DNS rebinding), which makes its requests
+      // same-origin and so skips the CORS protection. Such a request still
+      // carries the attacker's hostname in Host, so only our own names pass.
+      const { port } = server.address() as AddressInfo;
+      if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
+        return send(res, 421, TYPES['.txt'], 'Misdirected request');
+      }
       const { pathname } = new URL(req.url ?? '/', 'http://localhost');
       if (pathname.startsWith('/api/')) return await api(req, res, pathname);
       if (req.method !== 'GET') return send(res, 405, TYPES['.txt'], 'Method not allowed');
@@ -37,6 +46,7 @@ export function createApp({ curriculum, store, publicDir, log = console.error }:
       if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
     }
   });
+  return server;
 
   async function api(req: IncomingMessage, res: ServerResponse, pathname: string) {
     if (pathname === '/api/curriculum' && req.method === 'GET') return sendJson(res, 200, curriculum);
@@ -54,7 +64,8 @@ export function createApp({ curriculum, store, publicDir, log = console.error }:
     let body: unknown;
     try {
       body = JSON.parse(await readBody(req));
-    } catch {
+    } catch (err) {
+      if (err instanceof BodyTooLargeError) return sendJson(res, 413, { error: 'body too large' });
       return sendJson(res, 400, { error: 'body must be JSON' });
     }
     if (!isTaskUpdate(body)) return sendJson(res, 400, { error: 'expected { "id": string, "done": boolean }' });
@@ -73,6 +84,8 @@ export function createApp({ curriculum, store, publicDir, log = console.error }:
     } catch {
       return send(res, 400, TYPES['.txt'], 'Bad request');
     }
+    // readFile rejects a NUL byte with an error that would log as a server fault.
+    if (relative.includes('\0')) return send(res, 404, TYPES['.txt'], 'Not found');
     if (relative.endsWith('/')) relative += 'index.html';
     const file = resolve(root, `.${relative}`);
     // resolve() has already collapsed any "..", so a path that ends up
@@ -112,6 +125,12 @@ function isTaskUpdate(value: unknown): value is { id: string; done: boolean } {
   return typeof id === 'string' && typeof done === 'boolean';
 }
 
+class BodyTooLargeError extends Error {
+  constructor() {
+    super('body too large');
+  }
+}
+
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((done, fail) => {
     const chunks: Buffer[] = [];
@@ -119,8 +138,11 @@ function readBody(req: IncomingMessage): Promise<string> {
     req.on('data', (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        fail(new Error('body too large'));
-        req.destroy();
+        // Destroying the socket here would reset the connection before the
+        // 413 could be written, so stop keeping chunks and let the rest drain.
+        req.removeAllListeners('data');
+        req.resume();
+        fail(new BodyTooLargeError());
         return;
       }
       chunks.push(chunk);
