@@ -22,7 +22,9 @@ Each required chapter ends with a quiz: mostly multiple choice, plus a few writt
 
 Written answers are self-graded: you tick the points your answer made, checking it against a model answer.
 
-Question pools live in `curricula/<name>.quiz.json`.
+Question pools live in `curricula/<name>.quiz.json`. In Claude Code, run `/author-quiz <chapter-id>` to write one from the chapter's links (add `--replace` to rewrite an existing pool).
+
+Check pools with `npm run check-quiz`, and review new ones with `git diff`.
 
 ## Your own curriculum
 

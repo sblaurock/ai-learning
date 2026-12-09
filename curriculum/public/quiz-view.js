@@ -167,8 +167,7 @@ function footer(quiz, session) {
   }
   const total = session.questions.length, answered = answeredCount(session, quiz);
   return h('div', { class: 'quiz-footer' },
-    h('button', { type: 'button', class: 'button', 'data-submit': '', disabled: session.saving || answered < total, 'data-focus-key': 'submit' },
-      'Submit'),
+    h('button', { type: 'button', class: 'button', 'data-submit': '', disabled: answered < total, 'data-focus-key': 'submit' }, 'Submit'),
     h('p', { class: 'answered', id: 'quiz-answered', 'aria-live': 'polite' }, `${answered} of ${total} answered`),
     h('p', { class: 'hint' }, "Written answers are self-graded: after you submit, you'll check them against a list of points."));
 }

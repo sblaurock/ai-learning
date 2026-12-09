@@ -328,8 +328,7 @@ async function submitQuiz() {
   }
   session.saving = true;
   session.error = '';
-  const focusKey = 'save-self';
-  render(focusKey);
+  render('save-self');
   try {
     const res = await fetch(`/api/quizzes/${session.chapterId}/attempts`, {
       method: 'POST',
@@ -359,7 +358,7 @@ async function submitQuiz() {
     render('result');
     window.scrollTo(0, 0);
   } else {
-    render(focusKey);
+    render('save-self');
   }
 }
 

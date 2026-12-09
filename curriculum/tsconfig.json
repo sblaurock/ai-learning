@@ -14,5 +14,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["server.ts", "lib/**/*.ts", "test/**/*.ts", "public/**/*.js"]
+  "include": ["server.ts", "lib/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "public/**/*.js"]
 }
