@@ -1,0 +1,242 @@
+# Curriculum checklist: design record
+
+## What it is
+
+A browser checklist for working through a self-directed curriculum. A
+curriculum is a JSON file of chapters, each made of sections, each made of
+tasks. Progress is saved to a JSON file on disk by a small local Node server.
+
+The first curriculum is **AI Engineering**: how models work, building an agent
+harness by hand, harness engineering, and evals. The engine doesn't know which
+curriculum it is running, so the same code can run a private curriculum kept
+outside this repository:
+
+```
+node server.ts curricula/ai-engineering.json
+node server.ts ~/private/some-other-curriculum.json
+```
+
+Phase 1 is the checklist. Phase 2 adds a graded quiz at the end of each
+chapter. Phase 1 does not build the quiz, but its data model is shaped so the
+quiz fits without a migration.
+
+## Goals and non-goals
+
+- **Very simple to run and to read.** No framework, no bundler, no build step,
+  no runtime dependencies. Cloning the repo and running `npm start` is the
+  whole setup.
+- **Progress that survives.** Progress lives in a file on disk, not in browser
+  storage, which a cleared cache or a different browser loses.
+- **Educational only.** The curriculum is about learning the material. Job
+  search, interview preparation and language study are deliberately out of
+  scope and belong in separate curricula using the same engine.
+- **Laptop first.** Narrow screens get a basic fallback, not a designed
+  experience.
+- **Single user.** One person, one machine, one server process. No accounts,
+  no sync, no concurrency beyond a second browser tab.
+
+## Structure
+
+```
+curriculum/
+  server.ts            HTTP server: static files, the curriculum, progress
+  public/
+    index.html
+    style.css
+    app.js             rendering and events; plain JS, type-checked via JSDoc
+    model.js           pure progress calculations, shared with the tests
+    fonts/             Source Sans 3 (woff2) and its license
+  curricula/
+    ai-engineering.json                   content
+    ai-engineering.progress.example.json  committed starting point
+    ai-engineering.progress.json          git-ignored; real progress
+  test/                node:test suites
+  docs/design.md       this record
+```
+
+### Running
+
+`npm start` runs `node server.ts curricula/ai-engineering.json`. Node runs
+TypeScript directly by stripping types, so the server needs no compile step;
+that requires Node 23.6 or newer (`engines` in `package.json`). Stripping
+means only erasable syntax is allowed, so `tsconfig.json` sets
+`erasableSyntaxOnly`.
+
+Node strips types without checking them, so `npm run typecheck` runs `tsc
+--noEmit` over the server and, through `// @ts-check` and JSDoc, over the
+browser code too. `typescript` is the only dependency, and only for
+development. Without it the types would be decoration.
+
+The server binds to `127.0.0.1` only. It writes files and has no
+authentication, so it must not be reachable from the local network.
+
+## Curriculum file
+
+```jsonc
+{
+  "id": "ai-engineering",
+  "title": "AI Engineering",
+  "checked": "2026-11",          // when links and facts were last verified
+  "intro": "…",                  // shown above chapter 1
+  "chapters": [{
+    "id": "models",
+    "title": "How models actually work",
+    "summary": "…",
+    "optional": false,
+    "sections": [{
+      "id": "settings",
+      "title": "The settings you'll actually use",
+      "summary": "…",
+      "optional": false,
+      "tasks": [{
+        "id": "prompt-caching",
+        "title": "Prompt caching",
+        "minutes": 35,
+        "links": [{ "label": "Prompt caching", "url": "https://…" }],
+        "read": "…",             // optional: which parts to read
+        "skip": "…",             // optional: which parts to skip
+        "check": "…"             // optional: a self-check question, not graded
+      }]
+    }]
+    // "quiz": { … }             // phase 2; absent in phase 1
+  }]
+}
+```
+
+- **IDs are slugs, unique among their siblings.** A task's full ID is its
+  path: `models/settings/prompt-caching`. Progress is keyed by that path.
+  Titles can change freely; **IDs must never change once published**, or
+  progress recorded against them is orphaned.
+- **Only tasks carry time.** Section and chapter estimates are sums computed
+  by `model.js`, so they can't disagree with the tasks they summarise.
+- **`optional`** exists on chapters and sections. Optional sections are shown
+  but don't count toward their chapter being complete. Optional chapters are
+  listed after the required ones under their own heading.
+- **Validation at startup.** The server refuses to start, naming the problem,
+  if the file has a duplicate ID, a missing required field, a non-positive
+  `minutes`, or a link that isn't an absolute `http(s)` URL. Links are
+  optional, since build tasks often have nothing to read. Hand-written
+  curricula are the main source of errors, so they fail loudly and early.
+
+## Progress file
+
+```jsonc
+{
+  "version": 1,
+  "tasks": {
+    "models/settings/prompt-caching": { "done": true, "doneAt": "2026-12-08T19:04:00Z" }
+  },
+  "quizzes": {}                  // phase 2
+}
+```
+
+- **Missing means not done.** A task only appears once it has been checked;
+  unchecking keeps the entry with `done: false` and drops `doneAt`.
+- **The example file is the starting point.** On first run, if
+  `<name>.progress.json` doesn't exist, the server copies it from
+  `<name>.progress.example.json`. Someone cloning the repo starts from the
+  example, and their own progress is never committed. The name follows the
+  `.env.example` convention: committed example beside a git-ignored real file.
+- **Orphaned entries are kept.** If the progress file holds an ID the
+  curriculum no longer has, the server logs a warning at startup and leaves
+  the entry alone. Deleting it silently would lose progress over a typo in an
+  ID.
+- **`version`** lets a later format change migrate old files instead of
+  misreading them.
+
+## Server API
+
+| Route | Does |
+|---|---|
+| `GET /` and static paths | Serves `public/` |
+| `GET /api/curriculum` | The validated curriculum |
+| `GET /api/progress` | The progress file |
+| `POST /api/progress/task` | Body `{ id, done }`; sets one task, returns the updated progress |
+
+- **One task per request, not the whole file.** If the page sent the full
+  progress back, a stale second tab would overwrite newer changes. Changing
+  one task at a time on the server, which holds the current state in memory,
+  makes the last click win per task rather than per file.
+- **Unknown task IDs are rejected** with `400`, so a page running against an
+  edited curriculum can't write entries that can never be displayed.
+- **Atomic writes.** Each change writes a temporary file in the same
+  directory and renames it over the progress file. A rename on the same file
+  system replaces the file in one step, so a crash mid-write leaves the old
+  file intact rather than a truncated one.
+
+## The page
+
+- **Layout:** a sidebar lists every chapter with its progress bar, with
+  optional chapters under a divider. The main pane shows one chapter. The open
+  chapter is in the URL hash (`#models`), so a reload keeps the place without
+  storing anything.
+- **Sections** show their title, summary, computed time and a done count.
+  A section with a single task shows as one checkbox, not a header over a
+  one-item list.
+- **Tasks are one line:** checkbox, title, link chips, time. A ▸ toggle opens
+  the read, skip and check notes. The first unfinished task in the chapter
+  opens by default, so the next step is always visible.
+- **Completion:** a section is done when all its tasks are; a chapter is done
+  when all its required sections are (and, from phase 2, its quiz is passed).
+  Gating is soft: every chapter is always open.
+- **Saving is optimistic.** A checkbox updates immediately and the request
+  goes in the background. If it fails, the checkbox reverts and a banner says
+  the save failed and that the server may not be running.
+- **Look:** an editorial palette (warm paper, a rust accent, thin rules) with
+  Source Sans 3 throughout, bundled with the app so it looks the same
+  everywhere and makes no third-party requests. Light and dark themes follow
+  the system setting. Below roughly tablet width the sidebar stacks above the
+  chapter.
+- **Text is escaped when rendered.** Curriculum text is inserted as text, not
+  HTML, so a stray `<` in someone's curriculum can't break the page. Links open
+  in a new tab with `rel="noopener"`.
+
+## Phase 2: chapter quizzes
+
+Recorded here because it shaped phase 1. Not built yet.
+
+- Each chapter gets a `quiz` with a pass mark and a pool of questions written
+  by a high-effort model. An attempt draws from the pool, so a retake isn't a
+  memory test of the previous one.
+- Questions are a mix: multiple choice, graded in the browser, and a few free
+  response "explain why" questions graded by Claude against a rubric. Without
+  an API key, free-response questions fall back to showing the rubric for
+  self-grading, so the repo works for anyone who clones it.
+- **Every question, and every rubric point, lists the task IDs it covers.** A
+  missed question then names exactly what to restudy, and those tasks get a
+  **Review** badge in the checklist. They stay checked; the badge is a
+  pointer, not a penalty.
+- Grading needs the server to call the Claude API, which adds the first
+  runtime dependency (`@anthropic-ai/sdk`) and a key in a git-ignored `.env`.
+  Phase 1's server is the place that goes.
+
+## Alternatives considered
+
+- **localStorage.** Rejected: lost with browser data, tied to one browser
+  profile, invisible on disk.
+- **A static page writing through the File System Access API.** No server,
+  but Chromium only, a permission prompt every session, and nowhere safe to
+  hold an API key for phase 2 grading.
+- **Vite + React + a small API.** Familiar, but a framework and a build step
+  for one page of checkboxes is the deep stack this project set out to avoid.
+- **Parsing the Markdown plan directly.** Rejected: fragile against edits,
+  and there is nothing stable to key progress to. A structured file with IDs
+  survives re-planning.
+- **Committing real progress for display.** Rejected in favour of the example
+  file: someone cloning the repo should start clean, and progress stays
+  private to the person making it.
+- **Sending the whole progress file on each save.** Rejected for the stale-tab
+  problem described under the API.
+- **One scrolling page, or an overview of chapter cards.** Prototyped
+  alongside the sidebar. The sidebar won because overall progress stays
+  visible while switching chapters.
+- **Showing all task detail at once.** Prototyped. The read and skip notes for
+  a whole chapter became a wall of text; the compact view keeps the chapter
+  scannable.
+- **Iowan Old Style, other serifs, serif headings over a sans body.** Iowan
+  is macOS-only and can't be bundled; mixing serif and sans read as
+  inconsistent. Source Sans 3 kept the warmth of the editorial palette.
+- **Exercises in Python.** Considered so the work would match Python-first AI
+  material. Rejected: it would spend the learning budget on the language
+  rather than the AI. Exercises use TypeScript; reading Python is enough for
+  the Python-first material, and Python fluency is an optional chapter.
