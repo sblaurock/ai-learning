@@ -135,11 +135,11 @@ button { font: inherit; color: inherit; }
 }
 .title { display: flex; align-items: center; gap: var(--space-2); }
 .about-button {
-  display: grid; place-items: center; width: 1.375rem; height: 1.375rem; padding: 0;
-  border: 1.5px solid var(--ring); border-radius: 50%; background: none;
-  color: var(--muted); font-size: .8125rem; font-weight: 700; line-height: 1; cursor: pointer;
+  display: grid; place-items: center; width: 1rem; height: 1rem; padding: 0;
+  border: 1px solid var(--ring); border-radius: 50%; background: none;
+  color: var(--muted); font-size: .625rem; font-weight: 700; line-height: 1; cursor: help;
 }
-.about-button:hover { border-color: var(--accent); color: var(--accent); }
+.about-button:hover, .about-button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 /* Absolute rather than the popover default of fixed, so it scrolls with the
    title it belongs to. The script sets top and left as it opens. */
 .about {
@@ -183,7 +183,7 @@ button { font: inherit; color: inherit; }
 .chapter-header { margin-bottom: var(--space-5); }
 .chapter-header .eyebrow { margin-bottom: var(--space-1); }
 .chapter-header h2 { margin: 0 0 var(--space-2); font-size: 1.75rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
-.lede { max-width: 62ch; margin-bottom: var(--space-4); font-size: 1.0625rem; color: var(--muted); }
+.lede { margin-bottom: var(--space-4); font-size: 1.0625rem; color: var(--muted); }
 .chapter-progress { display: flex; align-items: center; gap: var(--space-3); color: var(--muted); font-size: .875rem; }
 .chapter-progress .bar { width: 10rem; }
 
@@ -201,8 +201,8 @@ button { font: inherit; color: inherit; }
 .section-header h3 { flex: 1; }
 /* Line the section's totals up with the task times below, which sit before a chevron. */
 .section-header .time { margin-right: calc(var(--chevron) + var(--gutter)); }
-.summary { max-width: 68ch; color: var(--muted); }
-.summary.indented { padding: 0 var(--pad) var(--space-3) var(--indent); max-width: calc(68ch + var(--indent)); }
+.summary { color: var(--muted); }
+.summary.indented { padding: 0 var(--pad) var(--space-3) var(--indent); }
 
 .tasks {
   --lead: var(--indent); --text-start: calc(var(--lead) + var(--mark) + var(--gutter));
@@ -232,7 +232,6 @@ h3 > .task-row { padding-bottom: var(--space-2); }
 .section.done .section-header h3 { color: var(--muted); }
 
 .panel { display: grid; gap: var(--space-3); padding: 0 var(--pad) var(--space-4) var(--text-start); }
-.panel > * { max-width: 68ch; }
 .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; margin: 0; padding: 0; }
 .links a { font-weight: 600; text-decoration: none; }
 .links a::after { content: " ↗"; font-weight: 400; }

@@ -107,14 +107,15 @@ function errorBanner() {
 
 /**
  * The curriculum's intro, behind a (?) beside the title. It's a native
- * popover, so the browser handles Escape, clicking away and returning focus.
+ * popover, so the browser handles Escape and clicking away; the script below
+ * adds opening on hover.
  */
 function about() {
   const text = data.curriculum.intro;
   if (!text) return [];
   return [
     h('button', {
-      type: 'button', class: 'about-button', popovertarget: 'about',
+      type: 'button', class: 'about-button', 'data-about': '', 'aria-expanded': 'false', 'aria-controls': 'about',
       'aria-label': 'About this curriculum', 'data-focus-key': 'about',
     }, '?'),
     h('div', { id: 'about', class: 'about', popover: 'auto', role: 'dialog', 'aria-labelledby': 'about-heading' },
@@ -341,11 +342,66 @@ app.addEventListener('click', event => {
   }
 });
 
-// Place the popover under the title as it opens. Popovers don't bubble their
-// toggle events, so listen in the capture phase.
+// The about popover opens on hover and closes when the pointer leaves both the
+// (?) and the card, after a pause long enough to cross the gap between them.
+// A click pins it open, so a hover-opened card doesn't close under the click
+// meant to keep it, and keyboard and touch users get it too. The browser
+// still closes it on Escape or a click elsewhere.
+const aboutHover = { pinned: false, timer: 0, closeOnClick: /** @type {boolean | null} */ (null) };
+const aboutPopover = () => /** @type {HTMLElement | null} */ (app.querySelector('#about'));
+const isAboutPart = (/** @type {EventTarget | null} */ target) =>
+  target instanceof Element && (target.matches('[data-about]') || target.id === 'about');
+
+function showAbout() {
+  const popover = aboutPopover();
+  if (popover && !popover.matches(':popover-open')) popover.showPopover();
+}
+
+// mouseenter and mouseleave don't bubble, so catch them in the capture phase;
+// the elements are rebuilt on every render, so they can't hold listeners.
+app.addEventListener('mouseenter', event => {
+  if (!isAboutPart(event.target)) return;
+  clearTimeout(aboutHover.timer);
+  showAbout();
+}, true);
+
+app.addEventListener('mouseleave', event => {
+  if (!isAboutPart(event.target) || aboutHover.pinned) return;
+  aboutHover.timer = window.setTimeout(() => aboutPopover()?.hidePopover(), 200);
+}, true);
+
+// Pressing the (?) counts as a click outside the popover, so the browser closes
+// it before the click arrives. Note at pointer-down whether it was pinned open,
+// so that click closes it rather than reopening it. A keyboard click has no
+// pointer-down and reads the state directly.
+app.addEventListener('pointerdown', event => {
+  if (!(event.target instanceof Element) || !event.target.closest('[data-about]')) return;
+  aboutHover.closeOnClick = aboutHover.pinned && Boolean(aboutPopover()?.matches(':popover-open'));
+}, true);
+
+app.addEventListener('click', event => {
+  if (!(event.target instanceof Element) || !event.target.closest('[data-about]')) return;
+  const popover = aboutPopover();
+  const close = aboutHover.closeOnClick ?? (aboutHover.pinned && Boolean(popover?.matches(':popover-open')));
+  aboutHover.closeOnClick = null;
+  if (close) {
+    if (popover?.matches(':popover-open')) popover.hidePopover();
+  } else {
+    aboutHover.pinned = true;
+    showAbout();
+  }
+});
+
+// Popovers don't bubble their toggle events either.
 app.addEventListener('beforetoggle', event => {
   const popover = event.target;
-  if (!(event instanceof ToggleEvent) || event.newState !== 'open' || !(popover instanceof HTMLElement)) return;
+  if (!(event instanceof ToggleEvent) || !(popover instanceof HTMLElement) || popover.id !== 'about') return;
+  app.querySelector('[data-about]')?.setAttribute('aria-expanded', String(event.newState === 'open'));
+  if (event.newState === 'closed') {
+    aboutHover.pinned = false;
+    return;
+  }
+  // Place it under the title as it opens.
   const title = /** @type {HTMLElement} */ (popover.closest('.title'));
   const rect = title.getBoundingClientRect();
   popover.style.top = `${rect.bottom + window.scrollY + 8}px`;

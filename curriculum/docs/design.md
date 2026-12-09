@@ -187,7 +187,8 @@ authentication, so it must not be reachable from the local network.
   checked at the foot. The main pane shows one chapter. The open chapter is in
   the URL hash (`#models`), so a reload keeps the place without storing
   anything. The curriculum's intro sits behind a (?) beside the title, in a
-  native popover, so it's one click away without pushing the chapter down.
+  native popover that opens on hover (or a click, which also pins it open for
+  keyboard and touch), so it's at hand without pushing the chapter down.
 - **One status mark everywhere:** an empty ring for not started, a ring
   filling like a pie for partly done (sections and chapters), a filled green
   tick for done, and a rust ring with a dot for the next task. The mark is
