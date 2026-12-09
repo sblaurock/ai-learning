@@ -2,7 +2,7 @@
 
 A checklist for working through a self-directed curriculum in the browser. Your progress is saved to a JSON file on your own disk, not in the browser.
 
-It ships with the **AI Engineering Curriculum**, which covers how models work, building an agent harness by hand, harness engineering, and evals.
+It ships with the **AI engineering curriculum**, which covers how models work, building an agent harness by hand, harness engineering, and evals.
 
 ## Run it
 

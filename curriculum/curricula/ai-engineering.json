@@ -1,6 +1,6 @@
 {
   "id": "ai-engineering",
-  "title": "AI Engineering Curriculum",
+  "title": "AI engineering curriculum",
   "checked": "November 2026",
   "intro": "A self-paced curriculum for engineers who already use AI coding tools and want to understand what's underneath: how models work, how an agent harness works (by building one), the 2025–26 writing on harness engineering, and evals. Most of it is free; budget about $25–50 of API credit for the projects. Exercises are written in TypeScript with the Anthropic SDK. The Python SDK works the same way if you'd rather use it.\n\nA lot of 2025 tutorials break against today's API. temperature now returns an error. Fixed thinking budgets (budget_tokens) are replaced by adaptive thinking plus an effort setting. Prefilling the start of the model's reply no longer works. Forcing a tool call (tool_choice of any or a named tool) returns an error on the newest models, including Opus 5.5, so use auto and say in the prompt which tool to call. On Opus 5.5 you can't turn thinking off, and the default effort is medium, so set it explicitly. Keep the concepts from older material and check the code against the current docs.",
   "chapters": [
