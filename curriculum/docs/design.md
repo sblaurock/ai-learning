@@ -39,7 +39,11 @@ quiz fits without a migration.
 
 ```
 curriculum/
-  server.ts            HTTP server: static files, the curriculum, progress
+  server.ts            entry point: reads arguments, wires the pieces, listens
+  lib/
+    curriculum.ts      loads and validates a curriculum file
+    progress-store.ts  the progress file: create, read, atomic writes
+    app.ts             HTTP routes: static files, the curriculum, progress
   public/
     index.html
     style.css
@@ -64,8 +68,8 @@ means only erasable syntax is allowed, so `tsconfig.json` sets
 
 Node strips types without checking them, so `npm run typecheck` runs `tsc
 --noEmit` over the server and, through `// @ts-check` and JSDoc, over the
-browser code too. `typescript` is the only dependency, and only for
-development. Without it the types would be decoration.
+browser code too. `typescript` and `@types/node` are the only dependencies,
+and only for development. Without them the types would be decoration.
 
 The server binds to `127.0.0.1` only. It writes files and has no
 authentication, so it must not be reachable from the local network.
@@ -157,6 +161,10 @@ authentication, so it must not be reachable from the local network.
   progress back, a stale second tab would overwrite newer changes. Changing
   one task at a time on the server, which holds the current state in memory,
   makes the last click win per task rather than per file.
+- **Writes must be `application/json`**, or the server answers `415`. A web
+  page on another site can only send that content type after a CORS preflight
+  this server never approves, so a malicious page can't tick boxes through a
+  form post.
 - **Unknown task IDs are rejected** with `400`, so a page running against an
   edited curriculum can't write entries that can never be displayed.
 - **Atomic writes.** Each change writes a temporary file in the same
