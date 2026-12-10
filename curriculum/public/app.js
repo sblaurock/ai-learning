@@ -4,7 +4,7 @@ import {
   chapterStats, firstUnfinishedTask, formatMinutes, isSectionDone,
   isTaskDone, overallStats, reviewTasks, sectionMinutes, taskPath,
 } from './model.js';
-import { answeredCount, newSession, quizCard, quizView } from './quiz-view.js';
+import { answeredCount, hasWritten, newSession, quizCard, quizView } from './quiz-view.js';
 
 /**
  * @typedef {import('./model.js').Curriculum} Curriculum
@@ -319,16 +319,19 @@ function render(focusKey) {
 async function submitQuiz() {
   const session = ui.quiz;
   if (!session || session.saving) return;
-  if (session.phase === 'answering') {
+  const quiz = quizFor(currentChapter());
+  // A draw with no written questions has nothing to self-grade, so it saves at once.
+  if (session.phase === 'answering' && quiz && hasWritten(quiz, session)) {
     session.phase = 'self-grading';
     session.error = '';
-    render();
+    render('self-grading');
     window.scrollTo(0, 0);
     return;
   }
+  const retryKey = session.phase === 'answering' ? 'submit' : 'save-self';
   session.saving = true;
   session.error = '';
-  render('save-self');
+  render(retryKey);
   try {
     const res = await fetch(`/api/quizzes/${session.chapterId}/attempts`, {
       method: 'POST',
@@ -358,7 +361,7 @@ async function submitQuiz() {
     render('result');
     window.scrollTo(0, 0);
   } else {
-    render('save-self');
+    render(retryKey);
   }
 }
 
@@ -444,7 +447,7 @@ app.addEventListener('click', event => {
     const chapter = currentChapter();
     const quiz = quizFor(chapter);
     if (quiz) ui.quiz = newSession(chapter, quiz, history(chapter), Math.random);
-    render();
+    render('quiz-title');
     window.scrollTo(0, 0);
   } else if ((el = control('restudy'))) {
     const path = String(el.dataset.restudy);

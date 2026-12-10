@@ -79,6 +79,9 @@ export function answeredCount(session, quiz) {
     questionById(quiz, id)?.type === 'choice' ? id in session.choices : (session.free[id] ?? '').trim() !== '').length;
 }
 
+/** @param {ChapterQuiz} quiz @param {QuizSession} session */
+export const hasWritten = (quiz, session) => session.questions.some(id => questionById(quiz, id)?.type === 'free');
+
 /**
  * The quiz page. While answering, it shows inputs. Once submitted, each
  * question shows the right answer and why, so the quiz teaches as well as
@@ -92,9 +95,9 @@ export function quizView(chapter, marker, quiz, session, taskTitle) {
     h('header', { class: 'chapter-header' },
       h('p', { class: 'back' }, h('a', { href: `#${chapter.id}`, 'data-focus-key': 'back' }, `Back to chapter ${marker}`)),
       h('p', { class: 'eyebrow' }, `Chapter ${marker} quiz`),
-      h('h2', {}, chapter.title)),
+      h('h2', { tabindex: '-1', 'data-focus-key': 'quiz-title' }, chapter.title)),
     session.phase === 'results' && session.attempt && resultView(chapter, quiz, session.attempt, taskTitle),
-    session.phase === 'self-grading' && h('p', { class: 'lede' }, 'Check each written answer against its points, then save the result.'),
+    session.phase === 'self-grading' && h('p', { class: 'lede', tabindex: '-1', 'data-focus-key': 'self-grading' }, 'Check each written answer against its points, then save the result.'),
     h('ol', { class: 'questions' }, ...questions.map((q, i) => h('li', { class: 'question' }, questionView(q, i + 1, session)))),
     session.error && h('div', { class: 'banner', role: 'alert' }, h('p', {}, session.error)),
     footer(quiz, session));
@@ -114,7 +117,7 @@ function questionView(q, n, session) {
         return h('label', { class: 'option' },
           h('input', {
             type: 'radio', name: `q-${q.id}`, value: String(index), 'data-choice': q.id,
-            checked: chosen === index, disabled: session.saving, 'data-focus-key': `choice:${q.id}:${index}`,
+            checked: chosen === index, 'data-focus-key': `choice:${q.id}:${index}`,
           }),
           h('span', {}, q.options[index]));
       }
@@ -131,7 +134,7 @@ function questionView(q, n, session) {
   if (answering) {
     return h('div', { class: 'free' },
       h('label', { class: 'prompt', for: `answer-${q.id}` }, h('span', { class: 'number' }, `${n}. `), q.prompt),
-      h('textarea', { id: `answer-${q.id}`, rows: '6', 'data-free': q.id, disabled: session.saving, 'data-focus-key': `free:${q.id}` },
+      h('textarea', { id: `answer-${q.id}`, rows: '6', 'data-free': q.id, 'data-focus-key': `free:${q.id}` },
         session.free[q.id] ?? ''));
   }
   const missed = session.attempt?.missed[q.id];
@@ -169,7 +172,7 @@ function footer(quiz, session) {
   return h('div', { class: 'quiz-footer' },
     h('button', { type: 'button', class: 'button', 'data-submit': '', disabled: answered < total, 'data-focus-key': 'submit' }, 'Submit'),
     h('p', { class: 'answered', id: 'quiz-answered', 'aria-live': 'polite' }, `${answered} of ${total} answered`),
-    h('p', { class: 'hint' }, "Written answers are self-graded: after you submit, you'll check them against a list of points."));
+    hasWritten(quiz, session) && h('p', { class: 'hint' }, "Written answers are self-graded: after you submit, you'll check them against a list of points."));
 }
 
 /** @param {Chapter} chapter @param {ChapterQuiz} quiz @param {Attempt} attempt @param {(path: string) => string} taskTitle */

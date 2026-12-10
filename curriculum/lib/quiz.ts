@@ -3,6 +3,7 @@ import {
   coveringPicks, questionCovers, requiredSections, taskPath,
   type Chapter, type ChapterQuiz, type Curriculum, type QuizFile,
 } from '../public/model.js';
+import { SLUG } from './curriculum.ts';
 
 // Like the curriculum, a quiz file is checked in full at startup and every
 // problem is listed, so a generated or hand-edited pool is fixed in one pass.
@@ -18,7 +19,6 @@ export class QuizError extends Error {
 
 type Obj = Record<string, unknown>;
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isObj = (value: unknown): value is Obj => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === 'string' && value.trim() !== '';
 const isWhole = (value: unknown, min: number) => typeof value === 'number' && Number.isInteger(value) && value >= min;
@@ -28,7 +28,7 @@ export function quizFileFor(curriculumFile: string) {
 }
 
 export function quizProblems(data: unknown, curriculum: Curriculum): string[] {
-  if (!isObj(data)) return ['the file must contain a JSON object'];
+  if (!isObj(data)) return ['quiz file: the file must contain a JSON object'];
   const problems: string[] = [];
   if (data.version !== 1) problems.push('quiz file: version must be 1');
   if (!isObj(data.chapters)) return [...problems, 'quiz file: chapters must be an object'];
@@ -118,10 +118,10 @@ function chapterProblems(entry: Obj, chapter: Chapter, at: string): string[] {
   return problems;
 }
 
-// The answer's position and length must not give it away. With several
-// options a fair pool rarely has the longest one right, so a pool where it
-// often is lets a student pass by picking the longest.
-export const LONGEST_ANSWER_LIMIT = 1 / 3;
+// Students learn to pick the longest option, so a pool where the answer is
+// often the longest can be passed without reading it. A fair pool with several
+// options per question only rarely has the longest one right.
+const LONGEST_ANSWER_ONE_IN = 3;
 
 /** How many choice questions have a correct option strictly longer than every other, out of all choice questions. */
 export function longestAnswerCount(quiz: ChapterQuiz) {
@@ -136,9 +136,21 @@ export function longestAnswerCount(quiz: ChapterQuiz) {
   return { longest, total };
 }
 
+// Options are shown in a random order, so an explanation that points at one
+// by position ("the last option", "B") points at the wrong one. The letter form
+// is case-sensitive so prose like "option a student..." isn't flagged.
+const POSITION_WORDS = /\b(?:first|second|third|fourth|fifth|last) option\b/i;
+const POSITION_LETTER = /\b[Oo]ption [A-F]\b/;
+
 export function quizWarnings(quiz: ChapterQuiz): string[] {
+  const warnings: string[] = [];
   const { longest, total } = longestAnswerCount(quiz);
-  return longest > total * LONGEST_ANSWER_LIMIT ? [`the answer is the longest option in ${longest} of ${total} choice questions`] : [];
+  if (longest * LONGEST_ANSWER_ONE_IN > total) warnings.push(`the answer is the longest option in ${longest} of ${total} choice questions`);
+  const positional = quiz.questions
+    .filter(q => q.type === 'choice' && (POSITION_WORDS.test(q.explanation) || POSITION_LETTER.test(q.explanation)))
+    .map(q => q.id);
+  if (positional.length > 0) warnings.push(`explanations refer to an option by position, but options are shuffled: ${positional.join(', ')}`);
+  return warnings;
 }
 
 export function validateQuizFile(data: unknown, curriculum: Curriculum, file = 'quiz file'): QuizFile {

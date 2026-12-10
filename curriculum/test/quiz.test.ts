@@ -92,3 +92,18 @@ test('longestAnswerCount counts only answers strictly longer than every other op
 test('a pool whose answers are not mostly the longest gets no warning', () => {
   assert.deepEqual(quizWarnings(sampleQuiz().chapters.one), []);
 });
+
+test('an explanation that points at an option by position is flagged, naming the question', () => {
+  const choice = (id: string, explanation: string) => ({ id, type: 'choice' as const, prompt: 'P', options: ['aaa', 'bbbb'], answer: 0, explanation, covers: ['one/solo/watch'] });
+  const quiz = { draw: { choice: 1, free: 0 }, questions: [
+    choice('by-word', 'The last option confuses the two.'),
+    choice('by-letter', 'Option B is tempting but wrong.'),
+    choice('by-content', 'Pick the option a student would skim past: caching helps.'),
+    choice('clean', 'Retries help because the failure is transient.'),
+  ] };
+  assert.deepEqual(quizWarnings(quiz), ['explanations refer to an option by position, but options are shuffled: by-word, by-letter']);
+});
+
+test('a quiz file that is not an object is reported with the quiz file prefix', () => {
+  assert.deepEqual(quizProblems([], curriculum), ['quiz file: the file must contain a JSON object']);
+});

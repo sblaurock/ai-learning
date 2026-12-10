@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 Write the quiz pool for one chapter of the curriculum app in `curriculum/`.
 
+File paths below are relative to the repository root, the directory that holds `.claude/`.
+
 Arguments: `$ARGUMENTS`
 
 The student is a working software engineer learning to build products on LLMs. The quiz checks that they understood the chapter well enough to apply it at work. It is not a trivia test.
@@ -46,7 +48,7 @@ Grounding rule: every question, correct answer, explanation and rubric point mus
 
 Test understanding and application: what would happen, which approach fits a situation, why something is done, what goes wrong. Avoid questions answered by recalling a name, number or date.
 
-- Multiple choice: 3 to 5 options with one clearly best answer. Wrong options should tempt someone who skimmed, by reflecting real misconceptions, never by being silly. Vary where the correct answer sits. Options must be parallel in length, detail and form: the correct one must not stand out by being longer, more specific, more hedged or more complete. Write each distractor as fully as the answer, a specific, plausible claim with its own reasoning, and don't trim the right answer down to match. The explanation teaches: why the answer is right and why the tempting wrong options are wrong.
+- Multiple choice: 3 to 5 options with one clearly best answer. Wrong options should tempt someone who skimmed, by reflecting real misconceptions, never by being silly. Options are shown in a random order, so an explanation must never refer to an option by position or letter ("the last option", "B"); refer to it by its content. Options must be parallel in length, detail and form: the correct one must not stand out by being longer, more specific, more hedged or more complete. Write each distractor as fully as the answer, a specific, plausible claim with its own reasoning, and don't trim the right answer down to match. The explanation teaches: why the answer is right and why the tempting wrong options are wrong.
 - Written: one to three per chapter, for ideas that need explaining in the student's own words. Each rubric point is one independent, checkable idea that a good answer contains, with its own `covers`. The model answer is a strong answer of a few sentences that meets every point.
 - `covers` names task paths in required sections only. Every required section needs at least one question, and a draw must be able to include one for every section.
 - Ids are short lowercase slugs naming the idea, like `cache-breakers`. Make them descriptive; they are permanent.
