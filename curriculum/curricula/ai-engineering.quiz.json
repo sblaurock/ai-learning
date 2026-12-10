@@ -62,15 +62,15 @@
         {
           "id": "zero-pass-means-broken-task",
           "type": "choice",
-          "prompt": "One task in your suite fails every trial, whichever model you try. Its test expects the agent's script at scripts/migrate.py, but the task description only says \"write a migration script\". What does this most likely indicate?",
+          "prompt": "One task in your suite fails all 50 of its trials with every frontier model you try, while the rest of the suite passes most of the time. What does this most likely indicate?",
           "options": [
             "A capability gap worth keeping as it is, since it gives the agent a hard hill to climb",
-            "A broken task: the test checks a path the description never gives, so no agent can know it",
+            "A broken task: the grader likely checks what the description never states, so audit the spec",
             "Run-to-run noise, since outputs vary and enough extra trials would let some of them pass",
-            "A grader that is too strict for open-ended work, so the test should become an LLM judge"
+            "A grader too strict for open-ended work, so the test should be replaced with an LLM judge"
           ],
           "answer": 1,
-          "explanation": "Anthropic warns that with frontier models a 0% pass rate across many trials is most often a sign of a broken task, not an incapable agent. Auditing Terminal-Bench turned up this exact case: tests assumed a file path the task never specified. Everything the grader checks should be clear from the task description. More trials can't fix a failure that happens every time, and the test isn't the problem; the description is.",
+          "explanation": "Anthropic warns that with frontier models a 0% pass rate across many trials is most often a sign of a broken task, not an incapable agent, and a cue to double-check the task's specification and graders. Auditing Terminal-Bench turned up a typical case: a task asked for a script without saying where to put it, while its tests assumed a particular file path, so agents failed through no fault of their own. Everything the grader checks should be clear from the task description. A capability task should start at a low pass rate, not a broken one, so keeping it only measures the defect. More trials can't fix a failure that happens every time, and swapping in an LLM judge before you know what's wrong changes the grader without finding the fault.",
           "covers": [
             "evals/demystifying-evals/read",
             "evals/eval-suite/write-tasks"
@@ -134,11 +134,11 @@
           "options": [
             "The agent is finished, so further changes to it can only show up as noise in the score",
             "The suite is broken, since real agents never pass everything, so its tasks should be replaced",
-            "It still catches regressions but no longer shows improvement, so it needs harder tasks",
+            "It still catches regressions but can't show further improvement; that takes harder tasks",
             "The graders are too lenient, so the code checks should be replaced with stricter LLM judges"
           ],
           "answer": 2,
-          "explanation": "Anthropic: an eval at 100% tracks regressions but gives no signal for improvement. Capability evals should target what the agent struggles with, and once they pass reliably they can graduate into a regression suite that runs continuously. Husain and Shankar make the same point from the other side: if you pass every eval you probably aren't challenging the system enough. Nothing says an agent can't pass everything, and discarding the tasks loses the regression protection, and nothing here suggests the graders are wrong.",
+          "explanation": "Anthropic: an eval at 100% tracks regressions but gives no signal for improvement. That's fine for a regression suite, which should pass nearly everything; it's as a measure of progress that this suite has run out. Capability evals should target what the agent struggles with, and once they pass reliably they can graduate into a regression suite that runs continuously. Husain and Shankar make the same point from the other side: if you pass every eval you probably aren't challenging the system enough. Nothing says an agent can't pass everything, and discarding the tasks loses the regression protection, and nothing here suggests the graders are wrong.",
           "covers": [
             "evals/demystifying-evals/read",
             "evals/evals-faq/read"
@@ -201,13 +201,13 @@
           "type": "choice",
           "prompt": "A colleague wants your judge to score the agent's summaries 1–5 for accuracy, because pass/fail \"loses information\". What's the strongest argument from the reading against this?",
           "options": [
-            "Models can't produce numbers reliably, so a 1–5 scale causes parsing errors in the judge",
+            "Models produce numbers less reliably than labels, so a scale causes more parsing errors",
             "Scales work for human raters but cost too much to run through an LLM judge on every single output",
             "Adjacent scores mean different things to different raters, and nobody knows what to do with a 3",
             "Pass/fail only works once a judge is well aligned, so start with a scale and switch later"
           ],
           "answer": 2,
-          "explanation": "Husain and Shankar find that the difference between a 3 and a 4 is subjective and varies between annotators, that scales need larger samples to detect differences, and that annotators settle on middle values to avoid hard decisions. Pass/fail forces a decision and is actionable: you can say why something failed. To track gradual improvement, split the quality into specific binary checks, such as which expected facts are present. The last option reverses their advice: start with binary labels; numeric scales are advanced and usually unnecessary.",
+          "explanation": "Husain and Shankar find that the difference between a 3 and a 4 is subjective and varies between annotators, that scales need larger samples to detect differences, and that annotators settle on middle values to avoid hard decisions. Pass/fail forces a decision and is actionable: you can say why something failed. To track gradual improvement, split the quality into specific binary checks, such as which expected facts are present. Parsing a number is not the problem they raise, and nothing in their argument turns on the cost of running a judge. Starting with a scale and switching later reverses their advice: start with binary labels; numeric scales are advanced and usually unnecessary.",
           "covers": [
             "evals/evals-faq/read",
             "evals/eval-suite/llm-judge"
@@ -253,7 +253,7 @@
           "prompt": "Your judge disagrees with your labels on several summaries. What's the right first move?",
           "options": [
             "Relabel the disputed examples to match the judge, since a model is more consistent than you",
-            "Read the disagreements for missing context or vague instructions, then revise the prompt",
+            "Read the disagreements for their cause, often missing context or vague instructions, then fix the prompt",
             "Run an automated prompt optimiser on the labels at once, to keep your bias out of the prompt",
             "Have the judge add a 1–5 confidence score, and ignore the verdicts it is least sure about"
           ],
@@ -311,7 +311,7 @@
             "A stated share of a fixed set of our real tasks pass their tests, within a time and cost budget"
           ],
           "answer": 3,
-          "explanation": "Good success criteria are specific, measurable, achievable and relevant. \"High-quality\" is neither specific nor measurable. A public benchmark measures general capability on shared tasks, not your product, so it isn't relevant; the FAQ draws the same line between model benchmarks and product evals. Passing everything every time isn't achievable for a system whose output varies between runs. The last option names the data, the measure and the target, and covers more than one dimension, as most use cases need.",
+          "explanation": "Good success criteria are specific, measurable, achievable and relevant. \"High-quality\" is neither specific nor measurable. A public benchmark measures general capability on shared tasks, not your product, so it isn't relevant; the FAQ draws the same line between model benchmarks and product evals. Passing everything every time isn't achievable for a system whose output varies between runs. The criterion that sets a pass share on a fixed set of real tasks, within a time and cost budget, names the data, the measure and the target, and covers more than one dimension, as most use cases need.",
           "covers": [
             "evals/eval-suite/success-criteria",
             "evals/evals-faq/read"
@@ -480,9 +480,15 @@
               ]
             },
             {
-              "point": "Checked that the other success criteria, such as latency, cost and the tasks that used to pass, didn't get worse",
+              "point": "Checked that the other criteria, such as latency and cost per task, didn't get worse",
               "covers": [
                 "evals/eval-suite/success-criteria",
+                "evals/eval-suite/change-and-remeasure"
+              ]
+            },
+            {
+              "point": "Checked that the tasks that used to pass still pass, so the gain isn't hiding a regression",
+              "covers": [
                 "evals/eval-suite/change-and-remeasure",
                 "evals/demystifying-evals/read"
               ]
@@ -541,7 +547,7 @@
             "Terse instructions get less attention in training, so the model reads the problem itself less carefully"
           ],
           "answer": 1,
-          "explanation": "Karpathy's \"models need tokens to think\": producing each token is one pass through a fixed network, so there's a cap on how much computation can go into any single token. Demanding the answer straight away asks the model to do all the arithmetic in a token or two. Letting it write intermediate steps spreads the work across many tokens, and each result sits in the context for the next step to use. Temperature is a sampling setting you choose, not something tied to reply length, and even a short reply spans several tokens, so neither explains it: what changed is how many tokens the model had to compute with.",
+          "explanation": "Karpathy's \"models need tokens to think\": producing each token is one pass through a fixed network, so there's a cap on how much computation can go into any single token. Demanding the answer straight away asks the model to do all the arithmetic in a token or two. Letting it write intermediate steps spreads the work across many tokens, and each result sits in the context for the next step to use. Temperature is a sampling setting, not something tied to reply length, and even a short reply spans several tokens, so neither explains it: what changed is how many tokens the model had to compute with.",
           "covers": [
             "models/deep-dive/watch"
           ]
@@ -649,15 +655,15 @@
         {
           "id": "what-fills-the-window",
           "type": "choice",
-          "prompt": "Your agent's requests are getting close to the context window limit. Which of these all count toward it?",
+          "prompt": "Your agent's requests are near the context window limit. Which statement is right?",
           "options": [
-            "The messages array alone; the system prompt and tool definitions are configuration outside the window",
-            "The system prompt, tool definitions, all messages including tool results, and the output with thinking",
-            "All input except tokens read from the prompt cache, because an earlier request already processed those",
-            "The input alone; the output is limited by max_tokens, a separate allowance from the context window"
+            "Tool definitions count, but cached prefix tokens don't, since an earlier request already processed them",
+            "The output counts too, thinking included, so a long turn can be cut off even when the input fit",
+            "Only the messages count; the system prompt and tool definitions are configuration outside the window",
+            "Only the input counts; max_tokens is a separate allowance on top of the window"
           ],
           "answer": 1,
-          "explanation": "The docs list it: the system prompt, every message (tool results, images and documents included) and the tool definitions all count, and so does the output generated for the turn, thinking included. Cached prefixes still occupy the window: caching changes what you pay for those tokens, not whether they count. The output shares the same window, which is why a long turn can be cut off by the limit even when the input fit.",
+          "explanation": "The docs list what counts: the system prompt, every message (tool results, images and documents included) and the tool definitions, and also the output generated for the turn, thinking included. Because the output shares the window rather than getting its own allowance, a turn whose input fits can still reach the limit while generating; on current models it then stops with stop_reason model_context_window_exceeded. Cached prefixes still occupy the window: caching changes what you pay for those tokens, not whether they count. And the system prompt and tools are part of the request like any message.",
           "covers": [
             "models/settings/context-windows"
           ]
@@ -665,7 +671,7 @@
         {
           "id": "dont-fill-the-window",
           "type": "choice",
-          "prompt": "Your model has a 1M-token context window. A teammate proposes sending the whole 600k-token codebase with every request so the agent \"has everything\". What is the best objection?",
+          "prompt": "Your agent runs on Claude Opus 5.5, with its 1M-token context window. A teammate proposes sending the whole 600k-token codebase with every request so the agent \"has everything\". What is the best objection?",
           "options": [
             "Requests over 200k tokens are billed at a long-context premium, so it would double the cost of every call",
             "Accuracy and recall degrade as the token count grows, so what goes in matters more than how much fits",
@@ -673,7 +679,7 @@
             "No objection as long as the codebase is cached, since cached tokens don't count toward the window"
           ],
           "answer": 1,
-          "explanation": "The context windows page warns that more context isn't automatically better: as the token count grows, accuracy and recall degrade (context rot), so curating what goes in matters as much as the space available. On models with a 1M window, long requests are billed at standard pricing (Haiku 5.5 aside), the API only rejects input that alone exceeds the window, and cached tokens still occupy the window.",
+          "explanation": "The context windows page warns that more context isn't automatically better: as the token count grows, accuracy and recall degrade (context rot), so curating what goes in matters as much as the space available. On Opus 5.5, long requests are billed at standard pricing (only Haiku 5.5 charges more for long prompts), the API only rejects input that alone exceeds the window, and cached tokens still occupy the window.",
           "covers": [
             "models/settings/context-windows"
           ]
@@ -689,7 +695,7 @@
             "The whole cache misses, because tools come first in the prefix and every later part builds on them"
           ],
           "answer": 3,
-          "explanation": "The cached prefix is tools, then system, then messages, and a change at one level invalidates that level and everything after it. Tool definitions come first, so changing a name, description or parameter invalidates the entire cache. (Structured outputs' compiled-grammar cache does ignore description changes, but that's a different cache.) To add tools mid-session without this, the docs point to defer_loading with tool search, which appends definitions to the history instead of changing the prefix.",
+          "explanation": "The cached prefix is tools, then system, then messages, and a change at one level invalidates that level and everything after it. Tool definitions come first, so changing a name, description or parameter invalidates the entire cache. (Structured outputs' compiled-grammar cache does ignore description changes, but that's a different cache.) To add tools mid-session without this, the docs point to defer_loading with tool search, or, on models that support it, a beta tool_addition block in a mid-conversation system message; both leave the tools prefix unchanged.",
           "covers": [
             "models/settings/prompt-caching"
           ]
@@ -745,15 +751,15 @@
         {
           "id": "deferred-tools-keep-cache",
           "type": "choice",
-          "prompt": "Your agent has hundreds of possible tools, and you want it to pick up new ones partway through a session without losing its cache. Which approach do the docs describe?",
+          "prompt": "Your agent has hundreds of possible tools, and you want it to pick up new ones partway through a session without losing its cache. Which of these approaches do the docs describe?",
           "options": [
             "Append each new tool to the end of the tools array, so that only the last definition is processed fresh",
-            "Put new tool definitions in the system prompt, which comes after tools, so only system and messages miss",
+            "Put new tool definitions in the top-level system field, which comes after tools, so only system and messages miss",
             "Mark tools with defer_loading and let tool search add them to the history, leaving the prefix untouched",
             "Start a new conversation whenever a tool is added, carrying a summary over so the old cache isn't needed"
           ],
           "answer": 2,
-          "explanation": "Deferred tools aren't part of the cached prefix. When the model finds one through tool search, its definition is appended to the conversation as a tool_reference block, so the prefix and its cache stay intact on every turn. Appending to the tools array still modifies tool definitions, which invalidates the whole cache, and moving definitions into the system prompt loses the system and message caches, which is most of the prefix.",
+          "explanation": "Deferred tools aren't part of the cached prefix. When the model finds one through tool search, its definition is appended to the conversation as a tool_reference block, so the prefix and its cache stay intact on every turn. Appending to the tools array still modifies tool definitions, which invalidates the whole cache, and moving definitions into the system prompt loses the system and message caches, which is most of the prefix. The docs also describe a beta tool_addition block in a role: \"system\" message, which likewise leaves tools untouched; editing the top-level system field is different and does break the cache.",
           "covers": [
             "models/settings/prompt-caching"
           ]
@@ -799,10 +805,10 @@
             "Nothing, because the API discards thinking blocks in requests anyway, so dropping them trims the body",
             "Thinking blocks should be summarised, not dropped, so the model keeps the gist of its reasoning cheaply",
             "Within a tool-use turn they must go back complete and unmodified, since the model continues from them",
-            "Only the signature matters to the API, so keep each block's signature field and drop its thinking text"
+            "Only the latest thinking block matters, so keep that one beside the tool_use block and drop the earlier ones"
           ],
           "answer": 2,
-          "explanation": "A tool call pauses a single assistant turn; when you return the result, Claude carries on building that same response, so its reasoning must still be there. The docs make it a requirement: within a tool-use turn, pass every thinking block back complete and unmodified, alongside its tool_use block. Edited blocks are rejected with a 400 error. Outside tool use, older turns' thinking may be dropped, and you don't need to prune it yourself: the API filters prior blocks and bills only for those it keeps.",
+          "explanation": "A tool call pauses a single assistant turn; when you return the result, Claude carries on building that same response, so its reasoning must still be there. The docs make it a requirement: within a tool-use turn, pass every thinking block back complete and unmodified, alongside its tool_use block. Within the latest assistant message the thinking blocks must match what the model generated: you can't rearrange, edit, or partially drop them, so keeping only the newest one fails too. Edited blocks are rejected with a 400 error. Outside tool use, older turns' thinking may be dropped, and you don't need to prune it yourself: the API filters prior blocks and bills only for those it keeps.",
           "covers": [
             "models/settings/thinking-and-effort"
           ]
@@ -993,7 +999,7 @@
             "Prompt chaining, because each file can be edited in a fixed sequence of calls with programmatic gates in between",
             "Parallelization, because the files can be split up front into fixed subtasks that run side by side",
             "Routing, because each request can be classified once and sent to a prompt for that kind of edit",
-            "Orchestrator-workers, because a central model works out the subtasks from the request and hands them out"
+            "Orchestrator-workers, because a central model decides the subtasks and synthesises the results"
           ],
           "answer": 3,
           "explanation": "The post uses this very example for orchestrator-workers: in coding, the number of files to change and the nature of each change depend on the task. It looks like parallelization, but the key difference is flexibility: parallel subtasks are defined in advance, while an orchestrator decides them from the specific input and then synthesises the workers' results. Chaining and routing both assume a fixed, known decomposition.",
@@ -1041,11 +1047,11 @@
           "options": [
             "The model keeps the chat on its server and bills storage per turn; trimming old turns cuts that fee",
             "The model is stateless, so the harness resends the whole chat; caching makes the repeated prefix cheap",
-            "The model re-reads its training data more deeply as a chat grows; lower effort caps that extra work",
+            "Each turn regenerates the thinking for the whole history; a lower effort caps that rework",
             "The model writes longer replies as context grows; asking for shorter replies stops the input from growing"
           ],
           "answer": 1,
-          "explanation": "Willison: LLMs are stateless, so the software around them replays the entire conversation on every turn, and input tokens grow each time. Providers offset this with a cheaper rate for cached input, and coding agents avoid modifying earlier content so the cache keeps hitting. The prompt caching docs show the same in automatic caching: each request reads the earlier turns from cache and writes only the new ones.",
+          "explanation": "Willison: LLMs are stateless, so the software around them replays the entire conversation on every turn, and input tokens grow each time. Providers offset this with a cheaper rate for cached input, and coding agents avoid modifying earlier content so the cache keeps hitting. The prompt caching docs show the same in automatic caching: each request reads the earlier turns from cache and writes only the new ones. Nothing is stored server-side to bill for, earlier turns' thinking is resent as input rather than generated again, and shorter replies only slow the growth: the whole history still goes out every turn.",
           "covers": [
             "models/agentic-patterns/how-coding-agents-work",
             "models/settings/prompt-caching"
@@ -1174,7 +1180,7 @@
         {
           "id": "cheaper-opus-agent",
           "type": "free",
-          "prompt": "Your agent runs on Claude Opus 5.5 and costs too much. Which one setting would you change, what does it trade away, and why shouldn't you change it in the middle of a cached conversation?",
+          "prompt": "Your agent runs on Claude Opus 5.5 and costs too much. Which one setting would you change, what does it trade away, why shouldn't you change it in the middle of a cached conversation, and how would you confirm the cache survived?",
           "rubric": [
             {
               "point": "Lower output_config.effort, the main cost lever on Opus 5.5, where thinking is always on and can't be disabled",
@@ -1218,23 +1224,6 @@
         "free": 1
       },
       "questions": [
-        {
-          "id": "send-the-whole-history",
-          "type": "choice",
-          "prompt": "On turn 6 your agent answers as if it never read the file it opened on turn 2. Your loop sends each request with only the newest user message and the latest tool results. What's wrong?",
-          "options": [
-            "The context window filled up, so the API dropped the earlier file read and the loop should ask for it again",
-            "The API keeps no history between requests, so the loop must append every turn and send the whole list",
-            "The API keeps history under a conversation id, and the loop never sent the id that links turn 6 to turn 2",
-            "Tool results arrive in user messages, and the model trusts user content less than its own earlier turns"
-          ],
-          "answer": 1,
-          "explanation": "Ball: the server is stateless, and \"only sees what's in the conversation slice. It's up to us to maintain that.\" The-agent-loop says the same thing in lesson 3: the messages array is the memory, and you send the entire conversation every time; turn 3 \"remembers\" turn 2's file only because it's right there in the request. There's no server-side conversation id to pass. Tool results go in a user message by design, since as far as the API is concerned anything that isn't the model is the user. A few turns of file reads are nowhere near the context limit.",
-          "covers": [
-            "harness/build-an-agent/read",
-            "harness/build-an-agent/rebuild"
-          ]
-        },
         {
           "id": "gate-in-code-not-prompt",
           "type": "choice",
@@ -1301,33 +1290,33 @@
           ]
         },
         {
-          "id": "answer-every-tool-use",
+          "id": "deferring-calls-stops-batching",
           "type": "choice",
-          "prompt": "Claude's reply holds two tool_use blocks: read cart.js and read cart.test.js. Your loop runs the first, sends back its result, and plans to run the second on the next turn. What happens?",
+          "prompt": "To keep your loop simple, you run only the first tool_use in each reply and answer the others with a tool_result saying \"One call at a time, please ask again.\" Every request is valid. What does the-agent-loop say this costs you?",
           "options": [
-            "It works but costs a round, since the model notices the missing file and asks for it again on the next turn",
-            "The model reads the first result, drops its second request without saying so, and answers from half the code",
-            "The API runs the second call itself, since it already has that tool's definition from the request you sent",
-            "The API rejects the request, since every tool_use block needs a matching tool_result in the next message"
+            "The model learns that asking for several things at once doesn't pay off, so it stops batching and each file costs a round",
+            "Only the extra round for each reply that batched, since the model plans every reply afresh and keeps batching when it can",
+            "The cache, since each deferred call rewrites an earlier message, so every later request misses the cached prefix",
+            "Correct answers, since results must come back in the order the calls were made, and a deferred one arrives a turn late"
           ],
-          "answer": 3,
-          "explanation": "Two rules from the-agent-loop's lesson 2: every tool_use gets a tool_result matched by tool_use_id (skip one and the request is rejected), and they all go together in the next message. Spreading results over several messages also teaches the model that asking for several things at once doesn't pay, so it stops doing it. The API tutorial's ring 3 makes the same change: iterate over every tool_use block in the response, not just the first. Your own tools run in your code; the API never executes them.",
+          "answer": 0,
+          "explanation": "Lesson 2: a reply can hold several tool_use blocks, and a good model asks for two files in one go when it knows it needs both, which saves a whole round. So the loop answers every call and puts all the results in one message. Spreading them out works badly: \"the model learns that asking for several things at once doesn't pay off, and stops doing it\", so the cost isn't one extra round but a round for every file from then on. The cache is safe, because the deferred work arrives in new messages appended at the end and nothing earlier changes. Order doesn't matter either: each result is matched to its call by tool_use_id. The API tutorial's ring 3 makes the same change, handling every tool_use block in a response, not just the first.",
           "covers": [
             "harness/build-an-agent/rebuild"
           ]
         },
         {
-          "id": "tool-errors-go-to-model",
+          "id": "model-errors-vs-own-bugs",
           "type": "choice",
-          "prompt": "The model asks read_file for test/carts.test.js, which doesn't exist, and your read throws ENOENT. How should the loop handle it?",
+          "prompt": "Your loop sends every exception a tool throws back to the model as an is_error result. After a refactor, a bug in your own edit_file code throws a TypeError on every call, and the agent spends twenty turns trying other edits. What would the-agent-loop's guarded loop have done instead?",
           "options": [
-            "Let the exception end the run, so the failure is loud and you can fix the prompt before trying it again",
-            "Send back an empty string as the result, so the model sees a file with no content and moves on to the next",
-            "Retry the read a few times with a short delay, since file-system errors often clear up on a second attempt",
-            "Send a tool_result with is_error set, saying what went wrong and what to try next, such as listing files"
+            "Crashed on the TypeError, since only a ToolError, a mistake the model made, goes back to the model as a result",
+            "Sent the TypeError back with a hint on what to try next, since a bare stack trace gives the model nothing to act on",
+            "Retried the call a few times before reporting it, since a failure inside a tool's own code often clears on a retry",
+            "Dropped edit_file from the tool list after the first failure, so the model finds an answer with the tools it has left"
           ],
-          "answer": 3,
-          "explanation": "The API tutorial's ring 4: when a tool fails, send the error back with is_error: true instead of crashing, and Claude can retry with corrected input, ask the user or explain. The-agent-loop's lesson 5 adds how to write the message: what went wrong and what to do next, as for a junior developer (\"No file at ... Call list_files to see what exists\"), and in its demo the model does exactly that. It also draws a line: an error the model caused goes back to the model, while an exception from a bug in your own code should still crash loudly. An empty string would mislead the model, and retrying can't make a missing file appear.",
+          "answer": 0,
+          "explanation": "Lesson 5 draws a line in its error handling. A ToolError is the model's mistake, such as a path outside the project or a file that doesn't exist, so it goes back to the model with is_error and a message saying what to do next. Any other exception is your bug, so the program crashes loudly: \"Don't feed your own bugs to the model and hope it works around them.\" A better-worded message doesn't help, because the model can't fix your code, only route around it, which is the twenty turns you saw. A bug that throws on every call fails the same way on every retry, and quietly dropping the tool hides the bug instead of surfacing it.",
           "covers": [
             "harness/build-an-agent/rebuild"
           ]
@@ -1379,8 +1368,7 @@
           "answer": 3,
           "explanation": "The-agent-loop's lesson 5: a reply can stop because it hit max_tokens halfway through writing a tool call, or because the model refused, and then the tool input may be cut off. So it runs tools only when stop_reason is exactly \"tool_use\" and reports anything else. Reducing latency describes max_tokens the same way: the API cuts the response off, perhaps mid-word. And the streaming docs note that tool_use blocks can't be partially recovered. Guessing the rest of an edit and applying it to a real file is the worst option here.",
           "covers": [
-            "harness/build-an-agent/rebuild",
-            "harness/harness-features/budget"
+            "harness/build-an-agent/rebuild"
           ]
         },
         {
@@ -1412,8 +1400,7 @@
           "answer": 3,
           "explanation": "Lesson 3: the model has no memory between requests, so the messages array goes out in full every time. \"If a tool returns 5,000 lines of logs, those lines now ride along in every later turn. Keep tool output short.\" Cost grows with every turn anyway, since turn 10 pays for turns 1 to 9 again as input. Pricing lists tool_result blocks among the input tokens a request pays for. Pi's read tool takes the same line, returning the first 2,000 lines by default with offset and limit for the rest. Ball makes a related point: choose an output format by how well Claude reads it and how many tokens it takes.",
           "covers": [
-            "harness/build-an-agent/rebuild",
-            "harness/harness-features/budget"
+            "harness/build-an-agent/rebuild"
           ]
         },
         {
@@ -1467,22 +1454,6 @@
           ]
         },
         {
-          "id": "why-a-turn-limit",
-          "type": "choice",
-          "prompt": "Your loop is `while (reply.stop_reason === \"tool_use\")`, and the model gets stuck re-running a command that keeps failing. What does adding a turn limit protect against?",
-          "options": [
-            "Only the model can end the loop, and each turn resends the whole history, so a stuck run keeps costing more",
-            "The API ends a conversation after a fixed number of tool calls, so a limit only brings that cut-off sooner",
-            "A stuck model soon reaches max_tokens, which ends the loop on its own, so a limit mostly saves waiting time",
-            "Old tool results get dropped once the context fills, so a limit stops the model from forgetting its task"
-          ],
-          "answer": 0,
-          "explanation": "Lesson 3 asks what happens if the model keeps asking for tools forever: nothing stops it. Lesson 5 answers with maxTurns, \"the simplest budget there is\", because every turn costs money and resends the whole conversation, so each extra turn costs more than the last. max_tokens caps one reply, not the run. Lesson 5 also suggests a cost guard that stops once the summed reply.usage.output_tokens passes a limit.",
-          "covers": [
-            "harness/harness-features/budget"
-          ]
-        },
-        {
           "id": "pi-has-no-step-limit",
           "type": "choice",
           "prompt": "Pi's agent loop has no max-steps setting. What reason does Zechner give, and how does pi stop a run that's going wrong?",
@@ -1496,39 +1467,6 @@
           "explanation": "Zechner: \"The agent loop doesn't let you specify max steps or similar knobs... I never found a use case for that, so why add it? The loop just loops until the agent says it's done.\" What pi-ai was built for from the start is aborting anywhere in the pipeline, including during tool calls, and getting partial results back. That suits a person watching a terminal. A harness that runs unattended has no one to press abort, which is why the-agent-loop puts a turn limit in its loop.",
           "covers": [
             "harness/harness-features/budget",
-            "harness/pi/read"
-          ]
-        },
-        {
-          "id": "keep-the-prefix-stable",
-          "type": "choice",
-          "prompt": "Your harness puts the current time at the top of the system prompt on every request. The traces show cache writes on every turn and almost no cache reads. Why?",
-          "options": [
-            "A cache entry lasts only minutes, and a timestamp marks it as stale, so the API stores a fresh copy each turn",
-            "Caching only covers the messages array, so the system prompt is processed again in full on every request",
-            "Each turn adds new messages at the end, and any change at all to a request stops its cache from being read",
-            "The cache reuses a prompt's prefix, and a system prompt that differs on every request makes each prefix new"
-          ],
-          "answer": 3,
-          "explanation": "The pricing page describes a cache hit as reading a prompt prefix from the cache. The system prompt sits near the front of every request, so a value that changes each turn makes every request's prefix new: each turn pays the write premium and nothing is ever read back. That's why this chapter's caching task says to keep the system prompt and the tool list byte-stable from turn to turn. Appending messages is fine, because the earlier part of the request is unchanged; automatic caching moves its breakpoint along as the conversation grows.",
-          "covers": [
-            "harness/harness-features/prompt-caching"
-          ]
-        },
-        {
-          "id": "idle-cache-expiry",
-          "type": "choice",
-          "prompt": "Mid-session the user steps away for 20 minutes and then sends a message. The request's trace shows almost no cache reads, though the system prompt, tools and history are unchanged. What's the likely cause?",
-          "options": [
-            "The cache is tied to one HTTP connection, and the connection closed during the pause, so the entry was lost",
-            "The default cache entry lives five minutes past its last use, so the prefix had to be written to it again",
-            "Cached prefixes are only read within a single run, and the user's new message started a run of its own",
-            "The model was updated while the user was away, and a new model version can't read entries from the old one"
-          ],
-          "answer": 1,
-          "explanation": "On the pricing page the default cache write is valid for five minutes, and each cache hit refreshes it. Twenty idle minutes lets it expire, so the next request writes the prefix again at the write premium. Pi's cache tracker flags this exact case: an idle gap longer than the five-minute TTL is the likely cause of a miss. If gaps like that are normal for your harness, the one-hour cache costs more to write but outlasts them; the batch processing page recommends it for the same reason, since batches often take longer than five minutes.",
-          "covers": [
-            "harness/harness-features/prompt-caching",
             "harness/pi/read"
           ]
         },
@@ -1564,23 +1502,6 @@
           "covers": [
             "harness/harness-features/compaction",
             "harness/build-an-agent/rebuild"
-          ]
-        },
-        {
-          "id": "reinject-after-compaction",
-          "type": "choice",
-          "prompt": "Superpowers' SessionStart hook is set to fire on startup, clear and compact. Why does it fire again after compaction?",
-          "options": [
-            "Compaction can summarise the bootstrap away, so the skill instructions must be put back for later turns",
-            "Compaction resets the list of installed skills, so the hook has to register each skill with the harness again",
-            "The hook measures how much space compaction freed, so it can decide whether to load more skills into context",
-            "Compaction moves the session to a fresh model, which needs the bootstrap again in its own prompt format"
-          ],
-          "answer": 0,
-          "explanation": "The hook injects the using-superpowers skill as context at the start of a session. Compaction replaces old messages with a summary, and the bootstrap is among the oldest; the README warns that on Hermes, which has no post-compaction hook, \"a very long session that compacts over its first turn loses the bootstrap.\" Pi's version of the extension re-arms the same injection on its session_compact event. Subagent-driven-development applies the same lesson to its own state: conversation memory doesn't survive compaction, so progress goes in a ledger file.",
-          "covers": [
-            "harness/harness-features/compaction",
-            "harness/superpowers/read"
           ]
         },
         {
@@ -1659,12 +1580,12 @@
           "prompt": "A sub-agent reports \"Done, all tests pass.\" Under verification-before-completion, what must happen before the parent says the task is complete?",
           "options": [
             "Accept it if the report quotes test output, since quoted output must have come from a real test run",
-            "Ask the sub-agent to confirm a second time, since a claim made twice is less likely to be mistaken",
+            "Have a reviewer sub-agent read the report and confirm its claims hang together before accepting it",
             "Check the diff and run the tests again yourself, since an agent's success report is not evidence",
-            "Accept it if the sub-agent ran on the strongest model, since stronger models report more accurately"
+            "Accept it if the sub-agent's run ended with stop_reason end_turn, since it then finished its task normally"
           ],
           "answer": 2,
-          "explanation": "The skill's table: \"Agent completed\" requires the VCS diff to show the changes, and \"Agent reports 'success'\" is listed as not sufficient. Its pattern for delegation: agent reports success, then check the diff, verify the changes and report the actual state. Quoted output can be from an earlier run (\"Previous run\" is listed as not enough), and confidence or a repeated claim is not evidence. The-agent-loop makes the same point about tools: with run_tests, the last tool result is real test output, not the model's opinion.",
+          "explanation": "The skill's table: \"Agent completed\" requires the VCS diff to show the changes, and \"Agent reports 'success'\" is listed as not sufficient; against \"Agent said success\" it says \"Verify independently\". Its pattern for delegation: agent reports success, then check the diff, verify the changes and report the actual state. Quoted output can be from an earlier run (\"Previous run\" is listed as not enough). A reviewer that reads the report is still checking claims against claims, since nothing has been run. And end_turn only means the sub-agent stopped asking for tools: the model decides when it's done, which says nothing about whether it was right. The-agent-loop makes the same point about tools: with run_tests, the last tool result is real test output, not the model's opinion.",
           "covers": [
             "harness/superpowers/read",
             "harness/harness-features/sub-agent"
@@ -1844,7 +1765,7 @@
               ]
             },
             {
-              "point": "Decides which calls need approval, such as anything that changes files or matches dangerous commands, while reads go through, and treats where that line falls as a product decision",
+              "point": "Decides which calls need approval, such as anything that changes files or matches dangerous commands, while reads go through",
               "covers": [
                 "harness/harness-features/permission-gate"
               ]
@@ -1870,12 +1791,12 @@
               ]
             }
           ],
-          "modelAnswer": "I'd check every bash call in code before it runs, because the command is text the model produced and a prompt only asks the model to behave. Reads and harmless commands go straight through; commands that change things or match patterns like rm -rf, sudo or chmod 777 stop for a [y/N], and exactly where that line sits is a product call. If the user says no, the loop still sends a tool_result saying the user declined and the model should ask what they want, so it doesn't carry on blindly or break the tool_use/tool_result pairing. With no terminal attached, the answer defaults to no. But I wouldn't treat the gate as security: a pattern list won't catch a curl that uploads a key after a prompt injection, and once the agent can write and run code it can find a way around it. The real protection is running it in a container or VM with only the files, credentials and network access the task needs; the gate is there to stop accidents."
+          "modelAnswer": "I'd check every bash call in code before it runs, because the command is text the model produced and a prompt only asks the model to behave. Reads and harmless commands go straight through; commands that change things or match patterns like rm -rf, sudo or chmod 777 stop for a [y/N]. If the user says no, the loop still sends a tool_result saying the user declined and the model should ask what they want, so it doesn't carry on blindly or break the tool_use/tool_result pairing. With no terminal attached, the answer defaults to no. But I wouldn't treat the gate as security: a pattern list won't catch a curl that uploads a key after a prompt injection, and once the agent can write and run code it can find a way around it. The real protection is running it in a container or VM with only the files, credentials and network access the task needs; the gate is there to stop accidents."
         },
         {
           "id": "compaction-and-what-survives",
           "type": "free",
-          "prompt": "Your agent's runs now outgrow the context window. Explain how you'd add compaction to your harness and what has to be handled so a run still works after compacting.",
+          "prompt": "Your agent's runs now outgrow the context window. Explain how you'd add compaction to your harness, what has to be handled so a run still works after compacting, and what compacting costs.",
           "rubric": [
             {
               "point": "Triggers before the window is full, leaving enough room for the summary request and the next reply",
@@ -1898,22 +1819,28 @@
               ]
             },
             {
-              "point": "Re-injects anything the harness added at the start, such as skill or bootstrap instructions, and keeps state that must survive (plans, progress) in files rather than in the conversation",
+              "point": "Re-injects anything the harness added at the start, such as skill or bootstrap instructions, since the summary may have dropped it",
               "covers": [
                 "harness/harness-features/compaction",
                 "harness/superpowers/read"
               ]
             },
             {
-              "point": "Expects the prompt prefix to change, so the next request misses the cache, and records the summary request's own usage in the traces",
+              "point": "Expects the request after a compaction to miss the cache, since its prefix has changed, and pay for a fresh cache write",
               "covers": [
                 "harness/harness-features/compaction",
-                "harness/harness-features/prompt-caching",
+                "harness/harness-features/prompt-caching"
+              ]
+            },
+            {
+              "point": "Counts the summary request as a cost of its own, logging its usage in the run's traces",
+              "covers": [
+                "harness/harness-features/compaction",
                 "harness/harness-features/traces"
               ]
             }
           ],
-          "modelAnswer": "I'd check the context size between turns and compact when it gets within a reserve of the window, so there's still room for the summary request and the next reply. Compacting means walking back from the newest message to keep a budget of recent turns verbatim, and replacing everything before that with a structured summary: the goal, constraints, what's done, key decisions, next steps and the files read or changed. The cut must never separate a tool_use from its tool_result, or the next request breaks. Anything my harness injected at the start, like a skills bootstrap, may have been summarised away, so I'd inject it again afterwards, and any state the agent can't afford to lose, like its plan or progress, should live in a file such as a ledger or TODO.md, which compaction can't touch. Finally, the request after a compaction has a new prefix, so it pays to write the cache again, and the summary request costs tokens too, so I'd log its usage with the run."
+          "modelAnswer": "I'd check the context size between turns and compact when it gets within a reserve of the window, so there's still room for the summary request and the next reply. Compacting means walking back from the newest message to keep a budget of recent turns verbatim, and replacing everything before that with a structured summary: the goal, constraints, what's done, key decisions, next steps and the files read or changed. The cut must never separate a tool_use from its tool_result, or the next request breaks. Anything my harness injected at the start, like a skills bootstrap, may have been summarised away, so I'd inject it again afterwards. Compacting isn't free: the request after it has a new prefix, so it misses the cache and pays for a fresh write, and the summary is a model call of its own, so I'd log its usage with the run."
         },
         {
           "id": "cost-a-run-and-shrink-it",
@@ -1936,10 +1863,16 @@
               ]
             },
             {
-              "point": "Picks a narrow step such as file search or a scout sub-agent as the candidate, and allows for a cheaper model taking more turns",
+              "point": "Picks a narrow step, such as file search or a scout sub-agent, as the candidate for a smaller model",
               "covers": [
                 "harness/harness-features/cost-and-latency",
                 "harness/harness-features/sub-agent"
+              ]
+            },
+            {
+              "point": "Allows for a cheaper model taking more turns, so it compares the cost of the whole step, not the price per token",
+              "covers": [
+                "harness/harness-features/cost-and-latency"
               ]
             },
             {
@@ -1947,15 +1880,9 @@
               "covers": [
                 "harness/harness-features/cost-and-latency"
               ]
-            },
-            {
-              "point": "Mentions other levers: lowering effort, streaming for time to first token, and the Batch API for work that can wait",
-              "covers": [
-                "harness/harness-features/cost-and-latency"
-              ]
             }
           ],
-          "modelAnswer": "Each request's trace has its usage: uncached input, cache writes, cache reads and output tokens. I'd price each of those at the model's own rate (cache writes cost more than input, cache reads far less) and add up every request in the run, including the sub-agents' and the compaction summaries, which in a setup like pi's don't show up in the main session's totals. Averaging that over a sample of runs and multiplying by 50,000 gives the daily figure. The step I'd try on a smaller model is file search, the scout sub-agent, since it's narrow and mostly reading. But I'd count turns, not just token price, because a cheaper model that takes three times the turns can cost more. To show it didn't get worse, I'd run the same eval tasks with real prompts on both models and compare pass rates and cost, not judge from a few runs by eye. Before switching I'd also try a lower effort setting, stream replies and log time to first token, and send anything that can wait, like grading traces, through the Batch API at half price."
+          "modelAnswer": "Each request's trace has its usage: uncached input, cache writes, cache reads and output tokens. I'd price each of those at the model's own rate (cache writes cost more than input, cache reads far less) and add up every request in the run, including the sub-agents' and the compaction summaries, which in a setup like pi's don't show up in the main session's totals. Averaging that over a sample of runs and multiplying by 50,000 gives the daily figure. The step I'd try on a smaller model is file search, the scout sub-agent, since it's narrow and mostly reading. But I'd count turns, not just token price, because a cheaper model that takes three times the turns can cost more. To show it didn't get worse, I'd run the same eval tasks with real prompts on both models and compare pass rates and cost, not judge from a few runs by eye."
         }
       ]
     },
@@ -2108,7 +2035,7 @@
             "Put the whole manual in the prompt and use prompt caching, skipping retrieval and its index altogether"
           ],
           "answer": 3,
-          "explanation": "The post's note on longer prompts says the simplest solution is sometimes the best: a knowledge base under about 200,000 tokens can go straight into the prompt with no RAG, and prompt caching makes that faster and cheaper because the same prefix isn't reprocessed on each call. Contextual Retrieval, BM25 and reranking are for knowledge bases that grow beyond that. Chunking a manual that fits whole only adds a way to miss the right passage, and fine-tuning isn't covered by the post at all.",
+          "explanation": "The post's note on longer prompts says the simplest solution is sometimes the best: a knowledge base under about 200,000 tokens can go straight into the prompt with no RAG, and prompt caching makes that faster and cheaper because the same prefix isn't reprocessed on each call. Contextual Retrieval, BM25 and reranking are for knowledge bases that grow beyond that. Chunking a manual that fits whole only adds a way to miss the right passage, and fine-tuning isn't covered by the post at all. And this is a fixed, curated document, unlike resending a whole codebase per request.",
           "covers": [
             "harness-engineering/context-and-tools/retrieval"
           ]
@@ -2124,7 +2051,7 @@
             "Rewrite each query with the model before embedding it, so the identifier is expanded into a fuller description"
           ],
           "answer": 2,
-          "explanation": "Embeddings capture meaning but can miss exact matches; BM25 ranks by lexical matches and is particularly effective for unique identifiers and technical terms. The post uses this very example and recommends running both, BM25 for exact matches and embeddings for semantic similarity, then combining and deduplicating the results with rank fusion. Its results back it: embeddings plus BM25 beat embeddings alone. More chunks can distract the model, and the post found 20 the best of the counts it tried; query rewriting isn't part of its method.",
+          "explanation": "Embeddings capture meaning but can miss exact matches; BM25 ranks by lexical matches and is particularly effective for unique identifiers and technical terms. The post uses this very example and recommends running both, BM25 for exact matches and embeddings for semantic similarity, then combining and deduplicating the results with rank fusion. Its results back it: embeddings plus BM25 beat embeddings alone. Passing more chunks isn't the post's fix, and the post found 20 the best of the chunk counts it tried; query rewriting isn't part of its method.",
           "covers": [
             "harness-engineering/context-and-tools/retrieval"
           ]
@@ -2284,7 +2211,7 @@
             "Cache writes cost more on smaller models; keep the cheap model's turns short so less is written to the cache"
           ],
           "answer": 0,
-          "explanation": "The Messages API is stateless, so every turn resends the system prompt, tools and history, and caching is what keeps that affordable: cached tokens cost 10% of base input. Caches are model-specific, so switching models mid-session breaks them, and each switch pays for the whole prefix again. The article's principle is not to change models during a session and, if you need a cheaper model, to use a subagent, which works in its own context. Its other cache principles are stable content first, updates appended as messages rather than edits to the prompt, and no adding or removing tools mid-session, since tools sit in the cached prefix.",
+          "explanation": "The Messages API is stateless, so every turn resends the system prompt, tools and history, and caching is what keeps that affordable: the article notes cached tokens cost a small fraction of base input. Caches are model-specific, so switching models mid-session breaks them, and each switch pays for the whole prefix again. The article's principle is not to change models during a session and, if you need a cheaper model, to use a subagent, which works in its own context. Its other cache principles are stable content first, updates appended as messages rather than edits to the prompt, and no adding or removing tools mid-session, since tools sit in the cached prefix.",
           "covers": [
             "harness-engineering/long-running/three-patterns"
           ]
@@ -2312,13 +2239,13 @@
           "type": "choice",
           "prompt": "Your team's agent works from a detailed AGENTS.md of coding conventions, but nothing it runs checks its output: no linters, no tests, no review step. In Böckeler's terms, what should you expect?",
           "options": [
-            "An agent that keeps repeating the same mistakes, because nothing tells it in advance what good work looks like",
+            "An agent that corrects its drift from the conventions over time, since it rereads AGENTS.md at the start of every session",
             "An agent that follows the conventions well, since guides are what raise the odds of a good first attempt",
             "An agent that encodes the rules but never finds out whether the work it produced actually met them",
             "An agent that ignores the conventions, since rules without any sensors get dropped from the agent's context"
           ],
           "answer": 2,
-          "explanation": "Böckeler splits a harness into guides, feedforward controls that steer the agent before it acts, and sensors, feedback controls that observe after it acts and help it self-correct. On their own each fails differently: feedback only gives an agent that keeps repeating the same mistakes, feedforward only gives one that encodes rules but never finds out whether they worked. This team has only guides, so the second applies; repeating mistakes is the opposite case, sensors with no guides. Guides do raise the odds of a good first attempt, but nothing catches the attempts that miss.",
+          "explanation": "Böckeler splits a harness into guides, feedforward controls that steer the agent before it acts, and sensors, feedback controls that observe after it acts and help it self-correct. On their own each fails differently: feedback only gives an agent that keeps repeating the same mistakes, feedforward only gives one that encodes rules but never finds out whether they worked. This team has only guides, so the second applies. Rereading a guide isn't feedback: nothing reports whether the last attempt met it. Guides do raise the odds of a good first attempt, but nothing catches the attempts that miss.",
           "covers": [
             "harness-engineering/wider-view/bockeler"
           ]
@@ -2423,17 +2350,17 @@
           ]
         },
         {
-          "id": "prose-rules-need-guards",
+          "id": "guards-run-in-ci-too",
           "type": "choice",
-          "prompt": "Your CLAUDE.md says \"Never run rm -rf on the project root.\" Going by Marmelab's survey, how should you make that rule hold?",
+          "prompt": "Your team has turned the CLAUDE.md rule \"never edit an applied migration\" into a PreToolUse hook that blocks such writes. Marmelab's survey says the same check should also run in CI. What reason does it give?",
           "options": [
-            "Repeat it in capitals in each skill as well, since rules seen more often in context are followed more reliably",
-            "Enforce it with an executable guard, such as a hook script, and run the same check in CI as well",
-            "Rephrase it as a recipe for what to do instead, since agents tend to ignore prohibitions written in prose",
-            "Move it to the top of CLAUDE.md, since rules near the start of the file get the most attention from the model"
+            "Not every developer uses the same harness, so a hook in one agent's loop can't guard changes made through another",
+            "A hook only warns the model, which can argue its way past it, while a failing CI check blocks the merge outright",
+            "Running it in CI is what lets the rule leave CLAUDE.md, since an instruction is only redundant once CI enforces it",
+            "CI keeps a log of every blocked change, which is how Marmelab measures whether a guard still earns its place"
           ],
-          "answer": 1,
-          "explanation": "Across 481 public CLAUDE.md files, researchers found written security rules had a real effect only rarely; rules in prose are almost never enforced. Marmelab's advice is executable guards, such as git hooks, linter rules or scripts, run on the machine running the harness and in CI, since not every developer uses the same harness. A script also catches variants a prose rule can't: the guard they cite refuses rm --recursive --force /, rm / --recursive --force and rm -rf /; echo done. Repeating, moving or rewording the rule leaves it as prose.",
+          "answer": 0,
+          "explanation": "Marmelab: the most effective harnesses enforce their rules with executable guards, such as git hooks, linter rules or scripts, and \"these checks execute in the computer running the harness AND in the CI, as not every developer uses the same harness.\" A hook lives in one harness's configuration, and the survey found many repositories writing instructions for two or more agents, so a teammate on another agent never triggers it; every change still passes through CI. A PreToolUse hook doesn't merely warn: it can veto an action before it runs. It's checks inside the agentic loop, usually hooks, that the survey says let you cut the instructions to a minimum. And its advice on seeing how a harness is used is to log hook firings and skill activations from real sessions, not to read CI.",
           "covers": [
             "harness-engineering/wider-view/marmelab",
             "harness-engineering/build/skill-and-hook"
@@ -2456,19 +2383,18 @@
           ]
         },
         {
-          "id": "reviewer-agent-not-free",
+          "id": "more-agents-can-do-worse",
           "type": "choice",
-          "prompt": "Your coding agent's PRs sometimes have bugs, and someone suggests adding a reviewer agent to every run. What do the harness design post and Marmelab's survey together suggest?",
+          "prompt": "Your team plans to replace its single coding agent with a chain of six specialists (planner, coder, reviewer, tester, documenter, integrator), each handing its work to the next. What does the evidence in Marmelab's \"What doesn't work\" section suggest?",
           "options": [
-            "Add it, since separating the work from the judging is the one change both sources agree reliably helps",
-            "Skip it, since the evidence shows a single agent always beats a team, so spend on a bigger model",
-            "Add it once four or more agents are in the pipeline, since review pays off only in long handoff chains",
-            "Test it on your own tasks before adding it, since the evidence on reviewer agents points both ways"
+            "Expect it to do worse: in one ablation a reviewer lowered success, and chains past four handoffs almost always failed",
+            "Expect a gain if each role gets its own context, since a four-role team clearly beat the best single agent on SWE-bench",
+            "Expect a gain from the reviewer above all, since the ablation found review the one component that raised success",
+            "Expect a gain once roles hand over state in files, since Microsoft traced its handoff failures to a shared context"
           ],
-          "answer": 3,
-          "explanation": "Anthropic found a separate, skeptical evaluator a strong lever, but also that it's worth the cost only when the task sits beyond what the model does reliably solo. Marmelab reports an ablation (NLAH) in which adding a reviewer agent lowered the success rate, and a four-role team barely beating the best single agent, while noting that its own reviewer role often helps. So neither always nor never holds: measure it on your tasks. Marmelab also cites Microsoft finding that problems needing more than four handoffs almost always failed, which argues against long chains, not for them.",
+          "answer": 0,
+          "explanation": "Marmelab collects these among the failed attempts in the literature. The NLAH paper removed each harness component in turn: adding a second reviewer agent lowered the success rate, and a four-role team only matched the best single agent on SWE-bench rather than clearly beating it. Microsoft grew its Azure operations agent to more than 50 specialists and found that \"problems requiring more than four handoffs almost always failed\", then rolled back to a few generalist agents; a chain of six roles is past that line. Nothing in the survey traces those failures to a shared context. Marmelab is candid that its own Atomic CRM chains seven roles and that its reviewer often helps, so this is evidence to test against on your own tasks, not a law; but it gives no reason to expect a longer chain to do better.",
           "covers": [
-            "harness-engineering/long-running/harness-design",
             "harness-engineering/wider-view/marmelab"
           ]
         },
@@ -2615,7 +2541,7 @@
             "Auto-approves those three; the rest stay available under the permission mode, so block with disallowedTools"
           ],
           "answer": 3,
-          "explanation": "allowedTools auto-approves the listed tools so they run without prompting; tools not listed are still available, and calls to them that need approval fall through to the permission mode and your canUseTool callback. To block a tool regardless of other settings, use disallowedTools. Concurrency is separate: read-only tools can run in parallel and state-changing ones run in sequence, and a custom tool opts in with readOnlyHint. Permissions are one of the things you hand off to the SDK's harness, so its semantics are worth reading rather than assuming.",
+          "explanation": "allowedTools auto-approves the listed tools so they run without prompting; tools not listed are still available, and calls to them that need approval fall through to the permission mode and your canUseTool callback. In default mode with no callback such calls are denied, which can look like a restriction, but the tools are still offered and other modes run them. To block a tool regardless of other settings, use disallowedTools. Concurrency is separate: read-only tools can run in parallel and state-changing ones run in sequence, and a custom tool opts in with readOnlyHint. Permissions are one of the things you hand off to the SDK's harness, so its semantics are worth reading rather than assuming.",
           "covers": [
             "harness-engineering/build/agent-sdk-port"
           ]
@@ -2665,14 +2591,21 @@
               ]
             },
             {
-              "point": "Returns only high-signal fields with meaningful names rather than cryptic IDs, and keeps responses small with filtering, pagination or truncation that tells the agent how to narrow its request",
+              "point": "Returns only high-signal fields with meaningful names rather than cryptic IDs",
               "covers": [
                 "harness-engineering/context-and-tools/writing-tools",
                 "harness-engineering/build/mcp-server"
               ]
             },
             {
-              "point": "Writes tool descriptions and parameter names as if for a new teammate, unambiguous (user_id rather than user), and makes error messages say how to fix the call",
+              "point": "Keeps responses small with filtering, pagination or truncation, and when it truncates, tells the agent how to narrow its request",
+              "covers": [
+                "harness-engineering/context-and-tools/writing-tools",
+                "harness-engineering/build/mcp-server"
+              ]
+            },
+            {
+              "point": "Writes tool descriptions and parameter names as if for a new teammate, unambiguous (user_id rather than user)",
               "covers": [
                 "harness-engineering/context-and-tools/writing-tools",
                 "harness-engineering/build/mcp-server"
@@ -2693,7 +2626,7 @@
               ]
             }
           ],
-          "modelAnswer": "I wouldn't mirror the ticketing API. Instead of list_tickets, get_ticket and list_comments, I'd build a few tools around what the agent actually does: search_tickets, which returns only matching tickets with a little context, get_customer_context, which pulls a customer's recent tickets and account in one call, and reply_to_ticket. Responses would carry names, statuses and readable IDs rather than UUIDs and MIME types, with a response_format option for when the agent needs raw IDs for a follow-up call. Anything that can grow gets filters and pagination, and when I truncate I say so and suggest a narrower search. Descriptions are written as I'd explain the tool to a new hire, parameters are named precisely, and errors say what was wrong and show a correct input. To know it works, I'd build an eval of realistic tasks that take several calls, like finding every customer hit by a double-charge bug, run it in a simple loop, read the transcripts and track tool calls, tokens and errors, then check changes on held-out tasks. The risk is the lethal trifecta: tickets are written by outsiders, the tools reach private customer data, and a reply is a way out. A prompt telling the agent to ignore instructions in tickets isn't a defence, so I'd remove a leg, for example by making replies drafts a human sends, or keeping the agent away from other customers' data."
+          "modelAnswer": "I wouldn't mirror the ticketing API. Instead of list_tickets, get_ticket and list_comments, I'd build a few tools around what the agent actually does: search_tickets, which returns only matching tickets with a little context, get_customer_context, which pulls a customer's recent tickets and account in one call, and reply_to_ticket. Responses would carry names, statuses and readable IDs rather than UUIDs and MIME types, with a response_format option for when the agent needs raw IDs for a follow-up call. Anything that can grow gets filters and pagination, and when I truncate I say so and suggest a narrower search. Descriptions are written as I'd explain the tool to a new hire, and parameters are named precisely. To know it works, I'd build an eval of realistic tasks that take several calls, like finding every customer hit by a double-charge bug, run it in a simple loop, read the transcripts and track tool calls, tokens and errors, then check changes on held-out tasks. The risk is the lethal trifecta: tickets are written by outsiders, the tools reach private customer data, and a reply is a way out. A prompt telling the agent to ignore instructions in tickets isn't a defence, so I'd remove a leg, for example by making replies drafts a human sends, or keeping the agent away from other customers' data."
         },
         {
           "id": "design-a-long-running-harness",
@@ -2701,7 +2634,7 @@
           "prompt": "You want an agent to build a full web app from a short prompt over many hours and many context windows. Describe the harness you'd build, drawing on Anthropic's long-running posts, and how you'd keep it from going stale as models improve.",
           "rubric": [
             {
-              "point": "Starts with a step that expands the prompt into a spec or feature list with every feature marked failing, kept at the level of product behaviour rather than detailed implementation",
+              "point": "Starts with a step that expands the prompt into a spec and a feature list with every feature marked failing",
               "covers": [
                 "harness-engineering/long-running/effective-harnesses",
                 "harness-engineering/long-running/harness-design"
@@ -2720,9 +2653,14 @@
               ]
             },
             {
-              "point": "Verifies features end to end the way a user would, with browser automation, by a separate evaluator tuned to be skeptical rather than by the generator grading itself",
+              "point": "Marks a feature passing only after testing it end to end the way a user would, with browser automation",
               "covers": [
-                "harness-engineering/long-running/effective-harnesses",
+                "harness-engineering/long-running/effective-harnesses"
+              ]
+            },
+            {
+              "point": "Has a separate evaluator agent, tuned to be skeptical, do the grading rather than the generator grading its own work",
+              "covers": [
                 "harness-engineering/long-running/harness-design"
               ]
             },
@@ -2734,7 +2672,7 @@
               ]
             }
           ],
-          "modelAnswer": "First a planner step turns the short prompt into a full spec and a JSON feature list with every feature marked failing. I'd keep the planner on product behaviour rather than technical detail, because a wrong detail in the spec cascades into the build. Each coding session then gets its bearings the same way: read the progress file, the git log and the feature list, run init.sh to start the app, and run a quick end-to-end check so it fixes anything a previous session broke before adding more. It takes one feature at a time and ends by committing with a descriptive message and updating the progress notes, so the next session never has to guess. A feature is only marked passing after it's been tested like a user would, clicking through it with browser automation, and I'd have a separate QA agent do that grading against agreed criteria, tuning its prompt by reading its logs until it stops talking itself out of real bugs. Whether I use context resets with a handoff file or let compaction carry one long session depends on the model: resets fixed context anxiety on one model and became dead weight on the next. So every piece is an assumption to re-test. When a new model lands, I'd remove one component at a time, compare results on the same prompts, and keep only what still helps, such as the evaluator for work at the edge of what the model can do alone."
+          "modelAnswer": "First a planner step turns the short prompt into a full spec and a JSON feature list with every feature marked failing. Each coding session then gets its bearings the same way: read the progress file, the git log and the feature list, run init.sh to start the app, and run a quick end-to-end check so it fixes anything a previous session broke before adding more. It takes one feature at a time and ends by committing with a descriptive message and updating the progress notes, so the next session never has to guess. A feature is only marked passing after it's been tested like a user would, clicking through it with browser automation, and I'd have a separate QA agent do that grading against agreed criteria, tuning its prompt by reading its logs until it stops talking itself out of real bugs. Whether I use context resets with a handoff file or let compaction carry one long session depends on the model: resets fixed context anxiety on one model and became dead weight on the next. So every piece is an assumption to re-test. When a new model lands, I'd remove one component at a time, compare results on the same prompts, and keep only what still helps, such as the evaluator for work at the edge of what the model can do alone."
         },
         {
           "id": "from-prose-to-enforced-harness",
@@ -2764,14 +2702,20 @@
               ]
             },
             {
-              "point": "Tests each guard with cases it must block and cases it must allow, and checks harness changes one at a time on a fixed set of eval tasks",
+              "point": "Tests each guard with cases it must block and cases it must allow",
               "covers": [
                 "harness-engineering/wider-view/marmelab",
                 "harness-engineering/build/skill-and-hook"
               ]
             },
             {
-              "point": "Adds rules in response to observed failures, records why each control exists, watches how often it fires, and removes controls the model no longer needs",
+              "point": "Checks harness changes one at a time against a fixed set of eval tasks",
+              "covers": [
+                "harness-engineering/wider-view/marmelab"
+              ]
+            },
+            {
+              "point": "Keeps it current with at least two of: adding rules only after observed failures, recording why each control exists, watching how often controls fire, and removing controls the model no longer needs",
               "covers": [
                 "harness-engineering/wider-view/marmelab",
                 "harness-engineering/long-running/three-patterns"
