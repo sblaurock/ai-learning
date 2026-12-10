@@ -270,7 +270,7 @@ a.button { display: inline-block; text-decoration: none; }
   display: flex; align-items: baseline; gap: var(--space-2);
   padding: var(--space-2) var(--space-3); border-radius: 4px; overflow-wrap: anywhere;
 }
-label.option { cursor: pointer; }
+label.option, label.option input { cursor: pointer; }
 label.option:hover { background: var(--highlight); }
 .option input { flex: none; accent-color: var(--accent); }
 .option.correct { background: color-mix(in srgb, var(--done) 14%, transparent); }
