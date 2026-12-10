@@ -253,7 +253,7 @@
           "prompt": "Your judge disagrees with your labels on several summaries. What's the right first move?",
           "options": [
             "Relabel the disputed examples to match the judge, since a model is more consistent than you",
-            "Read the disagreements for their cause, often missing context or vague instructions, then fix the prompt",
+            "Read the disagreements for their cause, often missing context or vague instructions; fix the prompt",
             "Run an automated prompt optimiser on the labels at once, to keep your bias out of the prompt",
             "Have the judge add a 1–5 confidence score, and ignore the verdicts it is least sure about"
           ],
@@ -1471,6 +1471,39 @@
           ]
         },
         {
+          "id": "cost-guard-on-output-tokens",
+          "type": "choice",
+          "prompt": "Your loop already stops at maxTurns, but some runs that finish in a few turns still cost far more than usual because the model writes very long replies. What does the-agent-loop's lesson 5 suggest adding?",
+          "options": [
+            "A cost guard that adds up reply.usage.output_tokens over the run and stops once the total passes a limit",
+            "A lower max_tokens on every request, since capping each reply also caps what the whole run can spend",
+            "A lower maxTurns, since each turn resends the history and the number of turns is what sets a run's cost",
+            "A line in the system prompt asking for short replies, since the model can keep track of its own spending"
+          ],
+          "answer": 0,
+          "explanation": "Lesson 5 calls a turn limit \"the simplest budget there is\", and its exercises add the next one: stop when the total of reply.usage.output_tokens passes a limit. A turn limit can't catch a run that is expensive in few turns; a running total of what each reply reports can. max_tokens caps one reply, not the run, and a reply that hits it can stop halfway through writing a tool call, which the guarded loop then refuses to run. Fewer turns don't help when the cost is in the replies themselves. And a prompt only asks the model to behave, while a check in the loop makes sure the run stops.",
+          "covers": [
+            "harness/harness-features/budget"
+          ]
+        },
+        {
+          "id": "plan-in-conversation-not-system",
+          "type": "choice",
+          "prompt": "Your harness rewrites the system prompt each turn to include the current to-do list. Where should the list go so caching still works?",
+          "options": [
+            "In the conversation, as the latest update_todos tool result, so system and tools stay byte-stable and turns only append",
+            "At the end of the system prompt, since only the text after the last cache breakpoint is processed again on each turn",
+            "In the description of the update_todos tool, since tool definitions are cached separately from the system prompt",
+            "Nowhere in the request: keep it in the harness and print it, since the model only needs its next step on each turn"
+          ],
+          "answer": 0,
+          "explanation": "The pricing page describes a cache hit as reading a prompt prefix from the cache, and the system prompt sits near the front of every request, behind only the tools. Rewrite it each turn and every request's prefix is new: each one pays the write premium and nothing earlier is read back, which is why this chapter's caching task says to keep the system prompt and the tool list byte-stable. Lesson 4 already puts the list where it belongs: update_todos takes the whole list on every call, so the latest call is the state, and the plan helps because it \"sits in the conversation\", where new turns are appended after the cached prefix. Moving the list to the end of the system prompt still changes the system prompt, and everything after a change is processed again; a tool description sits even earlier, in the tool list. Keeping the plan out of the request loses what it's for: every turn, the model sees what it said it would do and what's left.",
+          "covers": [
+            "harness/harness-features/prompt-caching",
+            "harness/build-an-agent/rebuild"
+          ]
+        },
+        {
           "id": "summary-plus-recent-turns",
           "type": "choice",
           "prompt": "You're adding compaction to your harness. Which design matches how pi compacts a long session?",
@@ -2035,7 +2068,7 @@
             "Put the whole manual in the prompt and use prompt caching, skipping retrieval and its index altogether"
           ],
           "answer": 3,
-          "explanation": "The post's note on longer prompts says the simplest solution is sometimes the best: a knowledge base under about 200,000 tokens can go straight into the prompt with no RAG, and prompt caching makes that faster and cheaper because the same prefix isn't reprocessed on each call. Contextual Retrieval, BM25 and reranking are for knowledge bases that grow beyond that. Chunking a manual that fits whole only adds a way to miss the right passage, and fine-tuning isn't covered by the post at all. And this is a fixed, curated document, unlike resending a whole codebase per request.",
+          "explanation": "The post's note on longer prompts says the simplest solution is sometimes the best: a knowledge base under about 200,000 tokens can go straight into the prompt with no RAG, and prompt caching makes that faster and cheaper because the same prefix isn't reprocessed on each call. Contextual Retrieval, BM25 and reranking are for knowledge bases that grow beyond that. Chunking a manual that fits whole only adds a way to miss the right passage, and fine-tuning isn't covered by the post at all. And this is a fixed, curated document, unlike a large, changing codebase resent with every request.",
           "covers": [
             "harness-engineering/context-and-tools/retrieval"
           ]
@@ -2355,12 +2388,12 @@
           "prompt": "Your team has turned the CLAUDE.md rule \"never edit an applied migration\" into a PreToolUse hook that blocks such writes. Marmelab's survey says the same check should also run in CI. What reason does it give?",
           "options": [
             "Not every developer uses the same harness, so a hook in one agent's loop can't guard changes made through another",
-            "A hook only warns the model, which can argue its way past it, while a failing CI check blocks the merge outright",
+            "A hook sees only the single tool call, while CI sees the whole diff, so only CI can tell a migration was edited after it was applied",
             "Running it in CI is what lets the rule leave CLAUDE.md, since an instruction is only redundant once CI enforces it",
             "CI keeps a log of every blocked change, which is how Marmelab measures whether a guard still earns its place"
           ],
           "answer": 0,
-          "explanation": "Marmelab: the most effective harnesses enforce their rules with executable guards, such as git hooks, linter rules or scripts, and \"these checks execute in the computer running the harness AND in the CI, as not every developer uses the same harness.\" A hook lives in one harness's configuration, and the survey found many repositories writing instructions for two or more agents, so a teammate on another agent never triggers it; every change still passes through CI. A PreToolUse hook doesn't merely warn: it can veto an action before it runs. It's checks inside the agentic loop, usually hooks, that the survey says let you cut the instructions to a minimum. And its advice on seeing how a harness is used is to log hook firings and skill activations from real sessions, not to read CI.",
+          "explanation": "Marmelab: the most effective harnesses enforce their rules with executable guards, such as git hooks, linter rules or scripts, and \"these checks execute in the computer running the harness AND in the CI, as not every developer uses the same harness.\" A hook lives in one harness's configuration, and the survey found many repositories writing instructions for two or more agents, so a teammate on another agent never triggers it; every change still passes through CI. The reason isn't a limit on what a hook can see: a PreToolUse hook can veto a write to an applied migration before it runs, which is why your team chose one. It's checks inside the agentic loop, usually hooks, that the survey says let you cut the instructions to a minimum. And its advice on seeing how a harness is used is to log hook firings and skill activations from real sessions, not to read CI.",
           "covers": [
             "harness-engineering/wider-view/marmelab",
             "harness-engineering/build/skill-and-hook"
@@ -2385,15 +2418,15 @@
         {
           "id": "more-agents-can-do-worse",
           "type": "choice",
-          "prompt": "Your team plans to replace its single coding agent with a chain of six specialists (planner, coder, reviewer, tester, documenter, integrator), each handing its work to the next. What does the evidence in Marmelab's \"What doesn't work\" section suggest?",
+          "prompt": "Your team plans to replace its single coding agent with a chain of six specialists (planner, coder, reviewer, tester, documenter, integrator), each handing its work to the next. What does the evidence Marmelab's survey cites suggest?",
           "options": [
-            "Expect it to do worse: in one ablation a reviewer lowered success, and chains past four handoffs almost always failed",
+            "Expect no gain and likely worse: in one ablation a reviewer lowered success, and chains past four handoffs almost always failed",
             "Expect a gain if each role gets its own context, since a four-role team clearly beat the best single agent on SWE-bench",
             "Expect a gain from the reviewer above all, since the ablation found review the one component that raised success",
-            "Expect a gain once roles hand over state in files, since Microsoft traced its handoff failures to a shared context"
+            "Expect it to fail only if the roles share one context window, since Microsoft traced its handoff failures to context overflow"
           ],
           "answer": 0,
-          "explanation": "Marmelab collects these among the failed attempts in the literature. The NLAH paper removed each harness component in turn: adding a second reviewer agent lowered the success rate, and a four-role team only matched the best single agent on SWE-bench rather than clearly beating it. Microsoft grew its Azure operations agent to more than 50 specialists and found that \"problems requiring more than four handoffs almost always failed\", then rolled back to a few generalist agents; a chain of six roles is past that line. Nothing in the survey traces those failures to a shared context. Marmelab is candid that its own Atomic CRM chains seven roles and that its reviewer often helps, so this is evidence to test against on your own tasks, not a law; but it gives no reason to expect a longer chain to do better.",
+          "explanation": "Marmelab lists these among the failed attempts it found in the literature. The NLAH paper removed each harness component in turn: adding a second reviewer agent lowered the success rate, and a four-role team only matched the best single agent on SWE-bench rather than clearly beating it. Microsoft grew its Azure operations agent to more than 50 specialists and found that \"problems requiring more than four handoffs almost always failed\", then rolled back to a few generalist agents; a chain of six roles is past that line. Microsoft's account blames the number of handoffs, not context overflow, and its fix was fewer agents, not separate context windows. Marmelab is candid that its own Atomic CRM chains seven roles and that its reviewer often helps, so this is evidence to test against on your own tasks, not a law; but it gives no reason to expect a longer chain to do better.",
           "covers": [
             "harness-engineering/wider-view/marmelab"
           ]
