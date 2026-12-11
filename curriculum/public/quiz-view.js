@@ -94,8 +94,9 @@ export function quizView(chapter, marker, quiz, session, taskTitle) {
   const questions = session.questions.map(id => questionById(quiz, id)).filter(q => q !== undefined);
   return h('main', { class: 'chapter quiz' },
     h('header', { class: 'chapter-header' },
-      h('p', { class: 'back' }, h('a', { href: `#${chapter.id}`, 'data-focus-key': 'back' }, `Back to chapter ${marker}`)),
-      h('p', { class: 'eyebrow' }, `Chapter ${marker} quiz`),
+      h('div', { class: 'quiz-eyebrow' },
+        h('p', { class: 'eyebrow' }, `Chapter ${marker} quiz`),
+        h('p', { class: 'back' }, h('a', { href: `#${chapter.id}`, 'data-focus-key': 'back' }, `Back to chapter ${marker}`))),
       h('h2', { tabindex: '-1', 'data-focus-key': 'quiz-title' }, chapter.title)),
     session.phase === 'results' && session.attempt && resultView(chapter, quiz, session.attempt, taskTitle),
     session.phase === 'self-grading' && h('p', { class: 'lede', tabindex: '-1', 'data-focus-key': 'self-grading' }, 'Check each written answer against its points, then save the result.'),

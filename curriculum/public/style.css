@@ -255,7 +255,12 @@ a.button { display: inline-block; text-decoration: none; }
 .button:disabled:hover { background: var(--accent); }
 
 /* Quiz */
-.back { margin: 0 0 var(--space-3); font-size: .875rem; }
+.quiz-eyebrow {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-4); margin-bottom: var(--space-1);
+}
+.chapter-header .quiz-eyebrow .eyebrow { margin: 0; }
+.back { margin: 0; font-size: .875rem; }
 .back a { color: var(--accent); }
 .questions { display: grid; gap: var(--space-4); list-style: none; margin: 0; padding: 0; }
 .question {
