@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node server.ts curricula/ai-engineering.json",
+    "check-quiz": "node scripts/check-quiz.ts curricula/ai-engineering.json",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p ."
   },

@@ -16,7 +16,7 @@ export class CurriculumError extends Error {
 
 type Obj = Record<string, unknown>;
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isObj = (value: unknown): value is Obj => typeof value === 'object' && value !== null && !Array.isArray(value);
 const where = (path: string, value: unknown) => (isObj(value) && typeof value.id === 'string' ? `${path} (${value.id})` : path);
 

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createApp } from './lib/app.ts';
 import { CurriculumError, loadCurriculum } from './lib/curriculum.ts';
+import { loadQuizFile, QuizError } from './lib/quiz.ts';
 import { openProgressStore } from './lib/progress-store.ts';
 import { allTaskPaths } from './public/model.js';
 
@@ -30,7 +31,15 @@ try {
   if (store.orphans.length > 0) {
     console.warn(`${store.file} has progress for tasks no longer in the curriculum. They are kept but not shown:\n${store.orphans.map(id => `  - ${id}`).join('\n')}`);
   }
-  const server = createApp({ curriculum, store, publicDir: join(import.meta.dirname, 'public') });
+  if (store.dropped.length > 0) {
+    console.warn(`${store.file} has quiz attempts that couldn't be read. They are ignored and will be removed on the next save:\n${store.dropped.map(p => `  - ${p}`).join('\n')}`);
+  }
+  const quizzes = await loadQuizFile(file, curriculum);
+  const staleQuizzes = Object.keys(store.read().quizzes).filter(id => !quizzes || !Object.hasOwn(quizzes.chapters, id));
+  if (staleQuizzes.length > 0) {
+    console.warn(`${store.file} has quiz attempts for chapters that no longer have a quiz. They are kept but not shown:\n${staleQuizzes.map(id => `  - ${id}`).join('\n')}`);
+  }
+  const server = createApp({ curriculum, store, quizzes, publicDir: join(import.meta.dirname, 'public') });
   server.on('error', err => {
     console.error(`Can't listen on port ${port}: ${err.message}`);
     process.exit(1);
@@ -40,6 +49,6 @@ try {
     console.log(`${curriculum.title}: http://127.0.0.1:${port}\nProgress is saved to ${store.file}`);
   });
 } catch (err) {
-  console.error(err instanceof CurriculumError ? err.message : err);
+  console.error(err instanceof CurriculumError || err instanceof QuizError ? err.message : err);
   process.exit(1);
 }

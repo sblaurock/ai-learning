@@ -1,8 +1,10 @@
 // @ts-check
+import { formatDate, h, note, srOnly, statusMark } from './dom.js';
 import {
   chapterStats, firstUnfinishedTask, formatMinutes, isSectionDone,
-  isTaskDone, overallStats, sectionMinutes, taskPath,
+  isTaskDone, overallStats, own, reviewTasks, sectionMinutes, taskPath,
 } from './model.js';
+import { answeredCount, hasWritten, newSession, quizCard, quizView } from './quiz-view.js';
 
 /**
  * @typedef {import('./model.js').Curriculum} Curriculum
@@ -10,11 +12,14 @@ import {
  * @typedef {import('./model.js').Section} Section
  * @typedef {import('./model.js').Task} Task
  * @typedef {import('./model.js').Progress} Progress
+ * @typedef {import('./model.js').ChapterQuiz} ChapterQuiz
+ * @typedef {import('./model.js').Attempt} Attempt
+ * @typedef {import('./quiz-view.js').QuizSession} QuizSession
  */
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
 
-/** @type {{ curriculum: Curriculum, progress: Progress }} */
+/** @type {{ curriculum: Curriculum, progress: Progress, quizzes: { chapters: Record<string, ChapterQuiz> } }} */
 let data;
 
 // Tasks the reader has opened or closed by hand. Tracking "closed" separately
@@ -24,26 +29,13 @@ const ui = {
   opened: /** @type {Set<string>} */ (new Set()),
   closed: /** @type {Set<string>} */ (new Set()),
   error: '',
+  view: /** @type {'chapter' | 'quiz'} */ ('chapter'),
+  // The quiz in progress. Kept across a visit to the chapter and back, and
+  // lost on reload.
+  quiz: /** @type {QuizSession | null} */ (null),
+  // A task to bring into view after the next render: the target of a Restudy link.
+  scrollTo: '',
 };
-
-/**
- * Builds an element. Strings become text nodes, so curriculum text can never
- * be parsed as HTML.
- * @param {string} tag
- * @param {Record<string, string | boolean | undefined>} [attrs]
- * @param {...(Node | string | false | null | undefined)} children
- */
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    if (value === undefined || value === false) continue;
-    el.setAttribute(name, value === true ? '' : value);
-  }
-  for (const child of children) {
-    if (child !== null && child !== undefined && child !== false) el.append(child);
-  }
-  return el;
-}
 
 /**
  * Required chapters are numbered and optional ones lettered, so both sit in
@@ -67,20 +59,6 @@ function progressBar(done, total, what) {
 }
 
 /**
- * The one progress mark used everywhere: an empty ring, a ring filling like a
- * pie, or a filled tick. Decorative, since the text beside it says the same.
- * @param {number} done @param {number} total @param {boolean} [next]
- */
-function statusMark(done, total, next = false) {
-  const state = total > 0 && done === total ? 'done' : done > 0 ? 'partial' : next ? 'next' : 'todo';
-  const percent = total === 0 ? 0 : Math.round((100 * done) / total);
-  return h('span', {
-    class: `status ${state}`, 'aria-hidden': 'true',
-    style: state === 'partial' ? `--p: ${percent}%` : undefined,
-  });
-}
-
-/**
  * A duration shown compactly but read out in words, since a screen reader may
  * say "45m" as "45 metres".
  * @param {number} minutes
@@ -93,27 +71,42 @@ function duration(minutes) {
 }
 
 const optionalTag = () => h('span', { class: 'tag' }, 'Optional');
-const srOnly = (/** @type {string} */ text) => h('span', { class: 'sr-only' }, text);
 
 function currentChapter() {
   return data.curriculum.chapters.find(c => c.id === ui.chapterId) ?? data.curriculum.chapters[0];
 }
 
-function chapterFromHash() {
+/** @param {Chapter} chapter @returns {ChapterQuiz | undefined} */
+const quizFor = chapter => own(data.quizzes.chapters, chapter.id);
+/** @param {Chapter} chapter @returns {Attempt[]} */
+const history = chapter => own(data.progress.quizzes, chapter.id)?.attempts ?? [];
+
+/** Reads the hash: "#models" is a chapter, and "#models/quiz" its quiz. */
+function route() {
   // Chapter IDs are validated slugs, so they never need decoding, and
   // decoding a malformed hash would throw.
-  const id = location.hash.slice(1);
-  return data.curriculum.chapters.some(c => c.id === id) ? id : data.curriculum.chapters[0].id;
+  const [id, view] = location.hash.slice(1).split('/');
+  const chapter = data.curriculum.chapters.find(c => c.id === id) ?? data.curriculum.chapters[0];
+  const quiz = quizFor(chapter);
+  ui.chapterId = chapter.id;
+  ui.view = view === 'quiz' && quiz ? 'quiz' : 'chapter';
+  if (ui.view === 'quiz' && quiz && ui.quiz?.chapterId !== chapter.id) {
+    ui.quiz = newSession(chapter, quiz, history(chapter), Math.random);
+  }
+}
+
+/** A task's title as the chapter shows it: one-task sections go by the section's title. @param {string} path */
+function taskTitle(path) {
+  const [, sectionId, taskId] = path.split('/');
+  const section = currentChapter().sections.find(s => s.id === sectionId);
+  const task = section?.tasks.find(t => t.id === taskId);
+  if (!section || !task) return path;
+  return section.tasks.length === 1 ? section.title : `${section.title}: ${task.title}`;
 }
 
 /** @param {string} path @param {string | null} next */
 function isOpen(path, next) {
   return ui.opened.has(path) || (path === next && !ui.closed.has(path));
-}
-
-/** @param {string} iso */
-function formatDate(iso) {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function errorBanner() {
@@ -153,7 +146,7 @@ function masthead() {
 
 /** @param {Chapter} chapter */
 function chapterLink(chapter) {
-  const stats = chapterStats(data.progress, chapter);
+  const stats = chapterStats(data.progress, chapter, quizFor(chapter));
   const current = chapter.id === ui.chapterId;
   const marker = chapterMarker(chapter);
   return h('li', {},
@@ -163,8 +156,8 @@ function chapterLink(chapter) {
     },
     h('span', { class: 'chapter-number' }, marker),
     h('span', { class: 'chapter-name' }, chapter.title),
-    statusMark(stats.tasksDone, stats.tasksTotal),
-    srOnly(`, ${stats.sectionsDone} of ${stats.sectionsTotal} sections done`)));
+    statusMark(stats.stepsDone, stats.stepsTotal),
+    srOnly(`, ${stats.sectionsDone} of ${stats.sectionsTotal} sections done${stats.hasQuiz ? (stats.quizPassed ? ', quiz passed' : ', quiz not passed yet') : ''}`)));
 }
 
 function sidebar() {
@@ -175,11 +168,6 @@ function sidebar() {
     optional.length > 0 && h('p', { class: 'eyebrow list-heading' }, 'Optional'),
     optional.length > 0 && h('ul', { class: 'chapter-list' }, ...optional.map(chapterLink)),
     data.curriculum.checked && h('p', { class: 'checked' }, `Content checked ${data.curriculum.checked}`));
-}
-
-/** @param {string} label @param {string | undefined} text @param {string} [className] */
-function note(label, text, className) {
-  return text ? h('div', { class: className ? `note ${className}` : 'note' }, h('p', { class: 'eyebrow' }, label), h('p', {}, text)) : null;
 }
 
 /**
@@ -204,9 +192,9 @@ function taskActions(path, title, done, doneAt) {
  * complete. A one-task section uses this too, titled by the section, so it
  * reads as one item rather than a header over a one-item list.
  * @param {Chapter} chapter @param {Section} section @param {Task} task
- * @param {{ title: string, next: string | null, heading?: boolean, summary?: string, optional?: boolean }} options
+ * @param {{ title: string, next: string | null, heading?: boolean, summary?: string, optional?: boolean, review?: ReadonlySet<string> }} options
  */
-function taskView(chapter, section, task, { title, next, heading = false, summary, optional = false }) {
+function taskView(chapter, section, task, { title, next, heading = false, summary, optional = false, review = new Set() }) {
   const path = taskPath(chapter, section, task);
   const progress = data.progress.tasks[path];
   const done = isTaskDone(data.progress, path);
@@ -223,6 +211,7 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
   statusMark(done ? 1 : 0, 1, isNext),
   h('span', { class: 'task-title' }, srOnly(done ? 'Done: ' : isNext ? 'Next: ' : ''), title),
   optional && optionalTag(),
+  review.has(path) && h('span', { class: 'tag review' }, 'Review'),
   h('span', { class: 'time' }, duration(task.minutes)),
   h('span', { class: 'chevron', 'aria-hidden': 'true' }));
 
@@ -239,14 +228,14 @@ function taskView(chapter, section, task, { title, next, heading = false, summar
       taskActions(path, title, done, progress?.doneAt)));
 }
 
-/** @param {Chapter} chapter @param {Section} section @param {string | null} next */
-function sectionView(chapter, section, next) {
+/** @param {Chapter} chapter @param {Section} section @param {string | null} next @param {ReadonlySet<string>} review */
+function sectionView(chapter, section, next, review) {
   const className = isSectionDone(data.progress, chapter, section) ? 'section done' : 'section';
 
   if (section.tasks.length === 1) {
     return h('section', { class: className },
       taskView(chapter, section, section.tasks[0], {
-        title: section.title, heading: true, summary: section.summary, next, optional: section.optional,
+        title: section.title, heading: true, summary: section.summary, next, optional: section.optional, review,
       }));
   }
 
@@ -259,26 +248,32 @@ function sectionView(chapter, section, next) {
       h('span', { class: 'time' }, `${doneCount} of ${section.tasks.length} · `, duration(sectionMinutes(section)))),
     section.summary && h('p', { class: 'summary indented' }, section.summary),
     h('ul', { class: 'tasks' }, ...section.tasks.map(task =>
-      h('li', {}, taskView(chapter, section, task, { title: task.title, next })))));
+      h('li', {}, taskView(chapter, section, task, { title: task.title, next, review })))));
 }
 
 /** @param {Chapter} chapter */
 function chapterView(chapter) {
-  const stats = chapterStats(data.progress, chapter);
+  const quiz = quizFor(chapter);
+  const stats = chapterStats(data.progress, chapter, quiz);
   const next = firstUnfinishedTask(data.progress, chapter);
+  const review = reviewTasks(history(chapter), quiz);
   const marker = chapterMarker(chapter);
-  const status = stats.done
-    ? `All ${stats.sectionsTotal} sections done`
-    : `${stats.sectionsDone} of ${stats.sectionsTotal} sections done`;
+  const allSections = stats.sectionsDone === stats.sectionsTotal;
+  const status = !allSections ? `${stats.sectionsDone} of ${stats.sectionsTotal} sections done`
+    : !quiz ? `All ${stats.sectionsTotal} sections done`
+    : stats.quizPassed ? `All ${stats.sectionsTotal} sections done and the quiz passed`
+    : `All ${stats.sectionsTotal} sections done; the quiz is next`;
   return h('main', { class: 'chapter' },
     h('header', { class: 'chapter-header' },
       h('p', { class: 'eyebrow' }, chapter.optional ? `Optional chapter ${marker}` : `Chapter ${marker}`),
       h('h2', {}, chapter.title),
       chapter.summary && h('p', { class: 'lede' }, chapter.summary),
       h('div', { class: 'chapter-progress' },
-        progressBar(stats.tasksDone, stats.tasksTotal, 'tasks'),
+        progressBar(stats.stepsDone, stats.stepsTotal, quiz ? 'steps' : 'tasks'),
         h('span', {}, `${status} · about `, duration(stats.minutes)))),
-    ...chapter.sections.map(section => sectionView(chapter, section, next)));
+    ...chapter.sections.map(section => sectionView(chapter, section, next, review)),
+    quiz && quizCard(chapter, quiz, history(chapter), next === null && !stats.quizPassed,
+      ui.quiz?.chapterId === chapter.id && ui.quiz.phase !== 'results'));
 }
 
 /**
@@ -302,12 +297,73 @@ function render(focusKey) {
   // with its state left behind.
   const key = focusKey ?? (document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focusKey : undefined);
   const aboutWasOpen = Boolean(aboutPopover()?.matches(':popover-open'));
-  app.replaceChildren(
-    errorBanner() ?? '',
-    masthead(),
-    h('div', { class: 'layout' }, sidebar(), chapterView(currentChapter())));
+  const chapter = currentChapter();
+  const quiz = quizFor(chapter);
+  const main = ui.view === 'quiz' && quiz && ui.quiz
+    ? quizView(chapter, chapterMarker(chapter), quiz, ui.quiz, taskTitle)
+    : chapterView(chapter);
+  app.replaceChildren(errorBanner() ?? '', masthead(), h('div', { class: 'layout' }, sidebar(), main));
   if (aboutWasOpen) showAbout();
   if (key) focusTarget(key)?.focus();
+  if (ui.scrollTo) {
+    const row = focusTarget(`row:${ui.scrollTo}`);
+    ui.scrollTo = '';
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus();
+  }
+}
+
+/**
+ * Submits the attempt. The first submit shows the answers with a checklist,
+ * and the second saves. On any failure the answers stay put for a retry.
+ */
+async function submitQuiz() {
+  const session = ui.quiz;
+  if (!session || session.saving) return;
+  const quiz = quizFor(currentChapter());
+  // A draw with no written questions has nothing to self-grade, so it saves at once.
+  if (session.phase === 'answering' && quiz && hasWritten(quiz, session)) {
+    session.phase = 'self-grading';
+    session.error = '';
+    render('self-grading');
+    window.scrollTo(0, 0);
+    return;
+  }
+  const retryKey = session.phase === 'answering' ? 'submit' : 'save-self';
+  session.saving = true;
+  session.error = '';
+  render(retryKey);
+  try {
+    const res = await fetch(`/api/quizzes/${session.chapterId}/attempts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        questions: session.questions, choices: session.choices, free: session.free,
+        self: session.self,
+      }),
+    });
+    if (res.ok) {
+      const body = await res.json();
+      session.attempt = body.attempt;
+      data.progress = body.progress;
+      session.phase = 'results';
+    } else {
+      // Never suggest a reload: it would throw away written answers that may
+      // have taken the student a long time.
+      session.error = res.status === 413
+        ? 'Your written answers are too long to save. Shorten the longest ones and try again.'
+        : "Couldn't save the attempt; the quiz may have changed on the server. Your answers are still here, so copy any you want to keep.";
+    }
+  } catch {
+    session.error = "Couldn't reach the server. Is it still running? Your answers are still here.";
+  }
+  session.saving = false;
+  if (session.phase === 'results') {
+    render('result');
+    window.scrollTo(0, 0);
+  } else {
+    render(retryKey);
+  }
 }
 
 /**
@@ -383,9 +439,51 @@ app.addEventListener('click', event => {
     void setTask(String(el.dataset.complete), true);
   } else if ((el = control('undo'))) {
     void setTask(String(el.dataset.undo), false);
+  } else if (control('new-attempt')) {
+    // The link's own navigation follows, and route() then starts a fresh
+    // attempt. A card with a quiz in progress resumes it instead, so it
+    // carries no data-new-attempt.
+    ui.quiz = null;
+  } else if (control('submit') || control('save-self')) {
+    void submitQuiz();
+  } else if (control('retake')) {
+    const chapter = currentChapter();
+    const quiz = quizFor(chapter);
+    if (quiz) ui.quiz = newSession(chapter, quiz, history(chapter), Math.random);
+    render('quiz-title');
+    window.scrollTo(0, 0);
+  } else if ((el = control('restudy'))) {
+    const path = String(el.dataset.restudy);
+    ui.opened.add(path);
+    ui.closed.delete(path);
+    ui.scrollTo = path;
   } else if ((el = control('toggle'))) {
     toggleTask(String(el.dataset.toggle));
   }
+});
+
+// Answers are recorded without re-rendering, which would reset the caret and
+// the scroll. Only the answered count and the Submit button change.
+app.addEventListener('input', event => {
+  const session = ui.quiz, target = event.target;
+  if (!session || session.saving) return;
+  if (target instanceof HTMLInputElement && target.dataset.self) {
+    const marks = own(session.self, target.dataset.self);
+    if (marks) marks[Number(target.dataset.point)] = target.checked;
+    return;
+  }
+  if (target instanceof HTMLTextAreaElement && target.dataset.free) session.free[target.dataset.free] = target.value;
+  else if (target instanceof HTMLInputElement && target.dataset.choice) session.choices[target.dataset.choice] = Number(target.value);
+  else return;
+  const quiz = quizFor(currentChapter());
+  if (!quiz) return;
+  const answered = answeredCount(session, quiz), total = session.questions.length;
+  const count = app.querySelector('#quiz-answered');
+  const text = `${answered} of ${total} answered`;
+  // Rewriting identical text would make some screen readers repeat it on every keystroke.
+  if (count && count.textContent !== text) count.textContent = text;
+  const submit = /** @type {HTMLButtonElement | null} */ (app.querySelector('[data-submit]'));
+  if (submit) submit.disabled = answered < total;
 });
 
 // The about popover opens on hover and closes when the pointer leaves both the
@@ -465,7 +563,7 @@ window.addEventListener('resize', () => {
 });
 
 window.addEventListener('hashchange', () => {
-  ui.chapterId = chapterFromHash();
+  route();
   window.scrollTo(0, 0);
   render();
 });
@@ -479,15 +577,15 @@ async function getJson(url) {
 
 async function start() {
   try {
-    const [curriculum, progress] = await Promise.all([getJson('/api/curriculum'), getJson('/api/progress')]);
-    data = { curriculum, progress };
+    const [curriculum, progress, quizzes] = await Promise.all([getJson('/api/curriculum'), getJson('/api/progress'), getJson('/api/quizzes')]);
+    data = { curriculum, progress, quizzes };
   } catch {
     app.replaceChildren(h('div', { class: 'banner', role: 'alert' },
       h('p', {}, "Couldn't load the curriculum. Is the server running? Start it with npm start.")));
     return;
   }
   document.title = data.curriculum.title;
-  ui.chapterId = chapterFromHash();
+  route();
   render();
 }
 

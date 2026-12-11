@@ -1,4 +1,4 @@
-import type { Curriculum, Progress } from '../public/model.js';
+import type { Curriculum, Progress, QuizFile } from '../public/model.js';
 
 // Small enough to reason about by hand, but it covers every shape the model
 // cares about: a one-task section, a multi-task section, an optional section
@@ -31,4 +31,37 @@ export function progressWith(...paths: string[]): Progress {
   const progress = emptyProgress();
   for (const path of paths) progress.tasks[path] = { done: true, doneAt: '2026-12-08T00:00:00.000Z' };
   return progress;
+}
+
+// Chapter "one" has two required sections, solo and pair. c4 and f1 each
+// cover both, so a draw can cover the chapter with a single question.
+export function sampleQuiz(): QuizFile {
+  return {
+    version: 1,
+    chapters: {
+      one: {
+        draw: { choice: 2, free: 1 },
+        questions: [
+          { id: 'c1', type: 'choice', prompt: 'P1?', options: ['right', 'wrong'], answer: 0, explanation: 'E1', covers: ['one/solo/watch'] },
+          { id: 'c2', type: 'choice', prompt: 'P2?', options: ['wrong', 'right'], answer: 1, explanation: 'E2', covers: ['one/pair/a'] },
+          { id: 'c3', type: 'choice', prompt: 'P3?', options: ['wrong', 'wrong', 'right'], answer: 2, explanation: 'E3', covers: ['one/pair/b'] },
+          { id: 'c4', type: 'choice', prompt: 'P4?', options: ['wrong', 'right'], answer: 1, explanation: 'E4', covers: ['one/solo/watch', 'one/pair/a'] },
+          {
+            id: 'f1', type: 'free', prompt: 'Explain.', modelAnswer: 'M1',
+            rubric: [{ point: 'R1', covers: ['one/pair/b'] }, { point: 'R2', covers: ['one/solo/watch'] }],
+          },
+        ],
+      },
+    },
+  };
+}
+
+// A small deterministic random source (mulberry32), so draws are repeatable in tests.
+export function seeded(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
