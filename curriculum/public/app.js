@@ -2,7 +2,7 @@
 import { formatDate, h, note, srOnly, statusMark } from './dom.js';
 import {
   chapterStats, firstUnfinishedTask, formatMinutes, isSectionDone,
-  isTaskDone, overallStats, reviewTasks, sectionMinutes, taskPath,
+  isTaskDone, overallStats, own, reviewTasks, sectionMinutes, taskPath,
 } from './model.js';
 import { answeredCount, hasWritten, newSession, quizCard, quizView } from './quiz-view.js';
 
@@ -77,9 +77,9 @@ function currentChapter() {
 }
 
 /** @param {Chapter} chapter @returns {ChapterQuiz | undefined} */
-const quizFor = chapter => data.quizzes.chapters[chapter.id];
+const quizFor = chapter => own(data.quizzes.chapters, chapter.id);
 /** @param {Chapter} chapter @returns {Attempt[]} */
-const history = chapter => data.progress.quizzes[chapter.id]?.attempts ?? [];
+const history = chapter => own(data.progress.quizzes, chapter.id)?.attempts ?? [];
 
 /** Reads the hash: "#models" is a chapter, and "#models/quiz" its quiz. */
 function route() {
@@ -272,7 +272,8 @@ function chapterView(chapter) {
         progressBar(stats.stepsDone, stats.stepsTotal, quiz ? 'steps' : 'tasks'),
         h('span', {}, `${status} · about `, duration(stats.minutes)))),
     ...chapter.sections.map(section => sectionView(chapter, section, next, review)),
-    quiz && quizCard(chapter, quiz, history(chapter), next === null && !stats.quizPassed));
+    quiz && quizCard(chapter, quiz, history(chapter), next === null && !stats.quizPassed,
+      ui.quiz?.chapterId === chapter.id && ui.quiz.phase !== 'results'));
 }
 
 /**
@@ -439,7 +440,9 @@ app.addEventListener('click', event => {
   } else if ((el = control('undo'))) {
     void setTask(String(el.dataset.undo), false);
   } else if (control('new-attempt')) {
-    // The link's own navigation follows, and route() then starts a fresh attempt.
+    // The link's own navigation follows, and route() then starts a fresh
+    // attempt. A card with a quiz in progress resumes it instead, so it
+    // carries no data-new-attempt.
     ui.quiz = null;
   } else if (control('submit') || control('save-self')) {
     void submitQuiz();
@@ -465,7 +468,7 @@ app.addEventListener('input', event => {
   const session = ui.quiz, target = event.target;
   if (!session || session.saving) return;
   if (target instanceof HTMLInputElement && target.dataset.self) {
-    const marks = session.self[target.dataset.self];
+    const marks = own(session.self, target.dataset.self);
     if (marks) marks[Number(target.dataset.point)] = target.checked;
     return;
   }

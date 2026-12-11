@@ -2,7 +2,7 @@
 // The chapter quiz: the card at the foot of a chapter, and the quiz itself.
 // Rendering only. app.js holds the state and handles the events.
 import { formatDate, h, note, srOnly, statusMark } from './dom.js';
-import { drawAttempt, missedTasks, PASS_MARK, shuffle } from './model.js';
+import { drawAttempt, missedTasks, own, PASS_MARK, shuffle } from './model.js';
 
 /**
  * @typedef {import('./model.js').Chapter} Chapter
@@ -29,8 +29,9 @@ const percent = (/** @type {number} */ score) => `${Math.round(score * 100)}%`;
  * Sits after the sections. Once the sections are done it becomes the
  * chapter's next step and takes the same mark a next task does.
  * @param {Chapter} chapter @param {ChapterQuiz} quiz @param {Attempt[]} history @param {boolean} isNext
+ * @param {boolean} inProgress an unfinished attempt at this quiz is open, so the card resumes it
  */
-export function quizCard(chapter, quiz, history, isNext) {
+export function quizCard(chapter, quiz, history, isNext, inProgress) {
   const latest = history.at(-1);
   const passed = history.some(attempt => attempt.passed);
   const size = quiz.draw.choice + quiz.draw.free;
@@ -44,8 +45,8 @@ export function quizCard(chapter, quiz, history, isNext) {
       h('span', { class: 'time' }, `${size} ${size === 1 ? 'question' : 'questions'}`)),
     h('div', { class: 'quiz-card-body' },
       h('p', { class: 'summary' }, result),
-      h('a', { class: 'button', href: `#${chapter.id}/quiz`, 'data-new-attempt': '', 'data-focus-key': 'take-quiz' },
-        latest ? 'Retake the quiz' : 'Take the quiz')));
+      h('a', { class: 'button', href: `#${chapter.id}/quiz`, 'data-new-attempt': inProgress ? undefined : '', 'data-focus-key': 'take-quiz' },
+        inProgress ? 'Resume the quiz' : latest ? 'Retake the quiz' : 'Take the quiz')));
 }
 
 /** @param {ChapterQuiz} quiz @param {string} id */
@@ -76,7 +77,7 @@ export function newSession(chapter, quiz, history, random) {
 /** @param {QuizSession} session @param {ChapterQuiz} quiz */
 export function answeredCount(session, quiz) {
   return session.questions.filter(id =>
-    questionById(quiz, id)?.type === 'choice' ? id in session.choices : (session.free[id] ?? '').trim() !== '').length;
+    questionById(quiz, id)?.type === 'choice' ? Object.hasOwn(session.choices, id) : (own(session.free, id) ?? '').trim() !== '').length;
 }
 
 /** @param {ChapterQuiz} quiz @param {QuizSession} session */
@@ -110,8 +111,8 @@ function questionView(q, n, session) {
   const prompt = h('p', { class: 'prompt', id: promptId }, h('span', { class: 'number' }, `${n}. `), q.prompt);
 
   if (q.type === 'choice') {
-    const chosen = session.choices[q.id];
-    const order = session.order[q.id] ?? q.options.map((_, i) => i);
+    const chosen = own(session.choices, q.id);
+    const order = own(session.order, q.id) ?? q.options.map((_, i) => i);
     const options = order.map(index => {
       if (answering) {
         return h('label', { class: 'option' },
@@ -135,18 +136,18 @@ function questionView(q, n, session) {
     return h('div', { class: 'free' },
       h('label', { class: 'prompt', for: `answer-${q.id}` }, h('span', { class: 'number' }, `${n}. `), q.prompt),
       h('textarea', { id: `answer-${q.id}`, rows: '6', 'data-free': q.id, 'data-focus-key': `free:${q.id}` },
-        session.free[q.id] ?? ''));
+        own(session.free, q.id) ?? ''));
   }
-  const missed = session.attempt?.missed[q.id];
+  const missed = session.attempt && own(session.attempt.missed, q.id);
   const selfGrading = session.phase === 'self-grading';
   return h('div', { class: 'free' }, prompt,
     h('p', { class: 'eyebrow' }, 'Your answer'),
-    h('p', { class: 'answer-text' }, session.free[q.id] ?? ''),
+    h('p', { class: 'answer-text' }, own(session.free, q.id) ?? ''),
     h('p', { class: 'eyebrow' }, selfGrading ? 'Does your answer make these points?' : 'Points'),
     h('ul', { class: 'rubric' }, ...q.rubric.map((point, i) => selfGrading
       ? h('li', {}, h('label', { class: 'option' },
         h('input', {
-          type: 'checkbox', 'data-self': q.id, 'data-point': String(i), checked: session.self[q.id]?.[i] === true,
+          type: 'checkbox', 'data-self': q.id, 'data-point': String(i), checked: own(session.self, q.id)?.[i] === true,
           disabled: session.saving, 'data-focus-key': `self:${q.id}:${i}`,
         }),
         h('span', {}, point.point)))

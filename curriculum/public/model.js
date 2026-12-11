@@ -31,6 +31,13 @@ export function taskPath(chapter, section, task) {
   return `${chapter.id}/${section.id}/${task.id}`;
 }
 
+/**
+ * A record's own value for a key, never one it inherits. IDs are slugs, and
+ * "constructor" is a valid slug that every plain object already answers to.
+ * @template T @param {Record<string, T>} record @param {string} key @returns {T | undefined}
+ */
+export const own = (record, key) => (Object.hasOwn(record, key) ? record[key] : undefined);
+
 /** @param {Curriculum} curriculum @returns {string[]} */
 export function allTaskPaths(curriculum) {
   return curriculum.chapters.flatMap(chapter =>
@@ -75,7 +82,7 @@ export function chapterStats(progress, chapter, quiz) {
   }
   const hasQuiz = quiz !== undefined;
   // Passed once is enough: a later retake is practice, not a new requirement.
-  const quizPassed = hasQuiz && (progress.quizzes[chapter.id]?.attempts ?? []).some(attempt => attempt.passed);
+  const quizPassed = hasQuiz && (own(progress.quizzes, chapter.id)?.attempts ?? []).some(attempt => attempt.passed);
   return {
     sectionsDone, sectionsTotal: sections.length, tasksDone, tasksTotal, minutes, hasQuiz, quizPassed,
     stepsDone: tasksDone + (quizPassed ? 1 : 0),
@@ -219,13 +226,12 @@ export function scoreAttempt(questions, choiceCorrect, freeMet) {
   const missed = {};
   let total = 0;
   for (const id of questions) {
-    // hasOwn, not in: an id like "constructor" is inherited by every object.
     if (Object.hasOwn(choiceCorrect, id)) {
       if (choiceCorrect[id]) total += 1;
       else missed[id] = true;
       continue;
     }
-    const met = freeMet[id] ?? [];
+    const met = own(freeMet, id) ?? [];
     if (met.length > 0) total += met.filter(Boolean).length / met.length;
     const misses = met.flatMap((m, i) => (m ? [] : [i]));
     if (misses.length > 0) missed[id] = misses;
