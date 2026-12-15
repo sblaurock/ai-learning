@@ -126,7 +126,7 @@
             {
               "id": "rebuild", "title": "Rebuild it in TypeScript: a loop and three tools", "minutes": 180,
               "links": [
-                { "label": "the-agent-loop", "url": "https://github.com/georgehanu/the-agent-loop" },
+                { "label": "the-agent-loop", "url": "https://github.com/georgehanu/the-agent-loop/tree/45c38e3c7298c8b2be979ced9196957c85397d70" },
                 { "label": "Build a tool-using agent", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent" }
               ],
               "read": "If you want a scaffold, the-agent-loop is a six-lesson TypeScript course with no framework. Keep the API's tool-using agent tutorial open as a reference."
